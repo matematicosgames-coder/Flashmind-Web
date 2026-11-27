@@ -1,5 +1,5 @@
 /* FlashMind – service worker (gerado por tools/build-sw.py; não edite sw.js à mão) */
-const VERSION = '4ffbd3ee6d';
+const VERSION = 'b6d65b3141';
 const CACHE = 'flashmind-' + VERSION;
 const FONTS = 'flashmind-fonts';
 const CORE = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "favicon.png"];

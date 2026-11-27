@@ -1,0 +1,2133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0f">
+<title>FlashMind</title>
+<meta name="description" content="Flashcards com revisão espaçada, trilhas de estudo e lacunas. Instale no celular e use offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FlashMind">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0f;--surface:#111118;--surface2:#1a1a26;--border:#2a2a3d;
+  --gold:#e8b84b;--gold2:#f5d98a;--teal:#4ecdc4;--rose:#ff6b8a;--green:#3ecf8e;--purple:#a78bfa;
+  --text:#f0eff8;--muted:#6e6e96;--radius:20px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#07070e;color:var(--text);font-family:'Outfit',system-ui,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#app{position:relative;height:100dvh;background:var(--bg);overflow:hidden}
+/* Tamanho da interface: zoom só no conteúdo (a barra lateral não muda).
+   A altura (vh) é dividida pelo zoom; a largura em % não precisa, porque porcentagem não é multiplicada pelo zoom. */
+#main{position:relative;zoom:var(--z,1);width:100%;height:calc(100dvh / var(--z,1));overflow:hidden}
+:root{--cw:100%}
+#app::after{content:'';position:absolute;top:-30vh;left:50%;transform:translateX(-50%);width:100%;height:40vh;background:radial-gradient(ellipse,rgba(232,184,75,.10) 0%,transparent 70%);pointer-events:none}
+.screen{position:absolute;inset:0;display:none;overflow-y:auto;padding-bottom:120px;z-index:1;padding-left:max(env(safe-area-inset-left,0px),calc((100% - var(--cw)) / 2));padding-right:max(env(safe-area-inset-right,0px),calc((100% - var(--cw)) / 2))}
+.screen.active{display:block}
+
+/* cabeçalhos */
+.hdr{display:flex;align-items:center;gap:12px;padding:calc(20px + env(safe-area-inset-top,0px)) 20px 10px}
+.logo{font-family:'Playfair Display',serif;font-weight:900;font-size:1.7rem;background:linear-gradient(135deg,var(--gold),var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent;flex:1;display:flex;align-items:center;gap:6px}
+.logo i{width:8px;height:8px;border-radius:50%;background:var(--teal);display:inline-block}
+.sub{padding:0 20px 14px;font-size:.8rem;color:var(--muted)}
+.title{font-family:'Playfair Display',serif;font-size:1.3rem;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon-btn{width:40px;height:40px;flex:none;border-radius:12px;border:1px solid var(--border);background:var(--surface2);font-size:1.05rem}
+.body{padding:6px 20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 20px 12px}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface2);font-size:.78rem;color:var(--muted)}
+.chip b{color:var(--text)}
+button.chip.on{border-color:var(--gold);color:var(--gold)}
+
+/* abas */
+.tabs{display:flex;gap:8px;padding:0 20px 14px}
+.tab{flex:1;padding:11px 0;border-radius:14px;border:1px solid var(--border);background:var(--surface);font-weight:600;font-size:.9rem;color:var(--muted)}
+.tab.on{background:var(--surface2);color:var(--text);border-color:var(--gold)}
+
+/* banner atrasados */
+.banner{display:flex;align-items:center;gap:12px;margin:0 20px 14px;padding:14px 16px;border-radius:16px;background:rgba(255,107,138,.08);border:1px solid rgba(255,107,138,.45);cursor:pointer}
+.banner .t{font-weight:600;font-size:.92rem}
+.banner .s{font-size:.75rem;color:var(--muted)}
+.banner .grow{flex:1}
+
+/* listas */
+.row{display:flex;align-items:center;gap:14px;padding:14px 16px;margin-bottom:10px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border);cursor:pointer;width:100%;text-align:left}
+.row .ico{font-size:1.6rem;width:44px;height:44px;border-radius:14px;background:var(--surface2);display:flex;align-items:center;justify-content:center;flex:none}
+.row .info{flex:1;min-width:0}
+.row .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .ds{font-size:.76rem;color:var(--muted);margin-top:2px}
+.row .arr{color:var(--muted);font-size:1.3rem}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:600;margin-left:6px;vertical-align:middle}
+.pill.rose{background:rgba(255,107,138,.15);color:var(--rose)}
+.pill.purple{background:rgba(167,139,250,.15);color:var(--purple)}
+.pill.mute{background:var(--surface2);color:var(--muted)}
+.note{font-size:.76rem;color:var(--muted);line-height:1.5;padding:4px 4px 14px}
+.empty{text-align:center;padding:40px 24px;color:var(--muted)}
+.empty .em{font-size:2.4rem;display:block;margin-bottom:8px}
+.empty .et{color:var(--text);font-weight:600;margin-bottom:4px}
+
+/* barras */
+.bar{position:relative;height:6px;border-radius:99px;background:var(--surface2);margin-top:8px;overflow:visible}
+.bar .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--teal),var(--green))}
+.bar .mark{position:absolute;top:-3px;width:2px;height:12px;background:var(--gold);border-radius:2px}
+
+/* botões */
+.btn{padding:14px 18px;border-radius:14px;border:none;background:linear-gradient(135deg,var(--gold),#d4a030);color:#0a0a0f;font-weight:700;font-size:.92rem}
+.btn.ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-weight:600}
+.btn.danger{background:linear-gradient(135deg,var(--rose),#e0476a);color:#fff}
+.btn.purple{background:linear-gradient(135deg,var(--purple),#7c5fe0);color:#fff}
+.btn.full{width:100%}
+.btn[disabled]{opacity:.45}
+#dock{position:absolute;left:0;right:0;bottom:0;padding:0 20px calc(22px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;z-index:5}
+#dock:empty{display:none}
+#dock .btn{pointer-events:auto;padding:15px 30px;border-radius:999px;box-shadow:0 8px 28px rgba(0,0,0,.5);font-size:.95rem}
+
+/* formulários */
+.field{margin-bottom:20px}
+.label{font-size:.78rem;font-weight:600;color:var(--muted);margin-bottom:8px;display:block}
+.input,.ta{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:13px 14px;color:var(--text);font-family:inherit;font-size:.95rem}
+.ta{min-height:130px;resize:vertical;line-height:1.5}
+.input:focus,.ta:focus{border-color:var(--gold);outline:none}
+.emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.emoji-grid button{aspect-ratio:1;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:1.15rem}
+.emoji-grid button.on{border-color:var(--gold);background:var(--surface2)}
+.paths{display:grid;gap:10px}
+.path{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;border:1.5px solid var(--border);background:var(--surface);text-align:left;width:100%}
+.path.on{border-color:var(--gold);background:var(--surface2)}
+.path .pi{font-size:1.5rem}
+.path .pt{font-weight:600;font-size:.95rem}
+.path .pd{font-size:.76rem;color:var(--muted);margin-top:2px}
+.cnts{display:flex;gap:8px;margin:10px 0}
+.cnts button{flex:1;padding:10px 0;border-radius:12px;border:1px solid var(--border);background:var(--surface2);font-weight:600}
+.cnts button.on{border-color:var(--gold);color:var(--gold)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;margin-top:12px}
+
+/* barra de ações da pasta */
+.tools{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:8px;padding:0 20px 14px}
+.tools button{padding:12px 6px;border-radius:14px;font-size:.8rem;font-weight:600;border:1px solid var(--border);background:var(--surface2);line-height:1.25}
+.tools button.main{background:linear-gradient(135deg,var(--gold),#d4a030);color:#0a0a0f;border:none}
+.lockbar{margin:0 20px 14px;padding:12px 14px;border-radius:14px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.4);font-size:.8rem;line-height:1.45}
+
+/* card na lista */
+.ci{display:flex;align-items:stretch;margin-bottom:8px;border-radius:16px;background:var(--surface);border:1px solid var(--border);overflow:hidden}
+.ci-main{flex:1;min-width:0;display:flex;gap:10px;padding:12px 4px 12px 14px;cursor:pointer}
+.ci .num{font-size:.72rem;color:var(--gold);font-weight:600;padding-top:3px}
+.ci-text{flex:1;min-width:0}
+.ci-q{font-size:.9rem;line-height:1.4}
+.ci-a{display:none;font-size:.85rem;color:var(--teal);margin-top:8px;line-height:1.45}
+.ci.open .ci-a{display:block}
+.ci-meta{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:.72rem;color:var(--muted)}
+.dots{letter-spacing:2px;color:var(--muted)}
+.dots.on{color:var(--green)}
+.ci-ins{display:none;gap:8px;margin-top:10px}
+.ci.off .ci-main{opacity:.6}
+.ci.off.open .ci-main{opacity:1}
+.ci.open .ci-ins{display:flex}
+.ci-ins button{flex:1;padding:9px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--gold);font-size:.8rem;font-family:inherit}
+.ci-edit{width:52px;border:none;border-left:1px solid var(--border);background:var(--surface2);font-size:1.05rem}
+
+/* trilha */
+.step{display:flex;align-items:center;gap:12px;padding:14px;margin-bottom:10px;border-radius:var(--radius);background:var(--surface);border:1px solid var(--border)}
+.step.current,.step.open{border-color:rgba(62,207,142,.6);background:rgba(62,207,142,.05)}
+.step.locked{opacity:.78}
+.step.done{border-color:rgba(78,205,196,.4)}
+.step-ico{font-size:1.3rem;width:30px;text-align:center;flex:none}
+.step-info{flex:1;min-width:0;cursor:pointer}
+.step-name{font-weight:600;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.step-sub{font-size:.74rem;color:var(--muted);margin-top:2px}
+.step-ctl{display:flex;flex-direction:column;gap:4px;flex:none}
+.step-ctl button{width:32px;height:26px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);font-size:.7rem;line-height:1}
+.step-ctl button[disabled]{opacity:.3}
+.addrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.addrow .btn{padding:14px 6px;white-space:nowrap}
+
+
+</style>
+<style>
+/* seg control e configurações */
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:12px 8px;border-radius:12px;border:1px solid var(--border);background:var(--surface);font-size:.82rem;font-weight:600;line-height:1.3}
+.seg button.on{border-color:var(--gold);background:var(--surface2);color:var(--gold)}
+.zseg button{padding:12px 2px;white-space:nowrap}
+.card-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:16px}
+.card-box h3{font-size:.95rem;margin-bottom:4px}
+.card-box p{font-size:.78rem;color:var(--muted);line-height:1.5;margin-bottom:12px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.big{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;color:var(--gold)}
+
+/* estudo */
+.sbar{height:5px;background:var(--surface2);margin:0 20px;border-radius:99px;overflow:hidden}
+.sbar div{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+.face{margin:18px 20px;padding:24px 20px;border-radius:24px;background:var(--surface);border:1px solid var(--border);min-height:230px}
+.face .fl{font-size:.74rem;color:var(--muted);margin-bottom:10px}
+.face .ft{font-size:1.15rem;line-height:1.5}
+.face img{max-width:100%;border-radius:12px;margin-top:14px;display:block}
+.face audio{width:100%;margin-top:14px}
+.face hr{border:none;border-top:1px solid var(--border);margin:18px 0}
+.face .ft.ans{color:var(--teal)}
+.grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 20px}
+.grades button{padding:12px 4px;border-radius:14px;border:1px solid var(--border);background:var(--surface);font-weight:600;font-size:.82rem;line-height:1.3}
+.grades small{display:block;font-weight:400;font-size:.7rem;color:var(--muted);margin-top:2px}
+.g0{border-color:rgba(255,107,138,.6)!important}.g1{border-color:rgba(232,184,75,.6)!important}.g2{border-color:rgba(78,205,196,.6)!important}.g3{border-color:rgba(62,207,142,.7)!important}
+.hint{font-size:.72rem;color:var(--muted);text-align:center;padding:12px 24px}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 20px}
+.sum div{text-align:center;padding:12px 0;border-radius:14px;background:var(--surface);border:1px solid var(--border)}
+.sum b{display:block;font-size:1.3rem}
+.sum span{font-size:.7rem;color:var(--muted)}
+
+/* modo estudar (navegar) */
+.nav2{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 20px}
+.nav2 button{padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--surface2);font-weight:600;font-size:.95rem}
+.nav2 button[disabled]{opacity:.35}
+.face.flipcard{cursor:pointer;animation:flipin .22s ease-out;user-select:none}
+.face.flipcard.back{border-color:rgba(78,205,196,.5)}
+.face.flipcard.noanim{animation:none}   /* oclusão de imagem: sem animação de virar */
+.face .tap{font-size:.72rem;color:var(--muted);text-align:center;margin-top:18px}
+@keyframes flipin{from{transform:rotateX(14deg);opacity:.5}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.face.flipcard{animation:none}}
+
+/* modais */
+.overlay{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.72);backdrop-filter:blur(5px);display:none;align-items:flex-end}
+.overlay.open{display:flex}
+.sheet{width:100%;max-height:94%;overflow-y:auto;background:var(--surface);border-top:1px solid var(--border);border-radius:26px 26px 0 0;padding:10px 20px calc(24px + env(safe-area-inset-bottom,0px));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.handle{width:42px;height:4px;border-radius:9px;background:var(--border);margin:0 auto 16px}
+.stitle{font-family:'Playfair Display',serif;font-size:1.25rem;font-weight:700;margin-bottom:6px}
+.sdesc{font-size:.8rem;color:var(--muted);margin-bottom:16px;line-height:1.5}
+.actions{display:flex;gap:10px;margin-top:16px}
+.actions .btn{flex:1}
+.actions .btn.wide{flex:2}
+.ed-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.ed-head .grow{flex:1}
+.ed-title{font-weight:700}
+.ed-count{font-size:.78rem;color:var(--muted)}
+.ed-nav{display:flex;gap:6px}
+.ed-nav button{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);font-size:1.3rem;line-height:1}
+.ed-side{margin-bottom:16px}
+.ed-side .ta{min-height:92px}
+.media-row{display:flex;gap:8px;margin-top:8px}
+.mbtn{flex:1;padding:10px 4px;border-radius:12px;border:1px dashed var(--border);background:var(--surface2);font-size:.78rem;font-weight:600}
+.mbtn.rec{border-color:var(--rose);color:var(--rose);border-style:solid}
+.mprev{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px;border-radius:12px;background:var(--surface2)}
+.mprev img{height:64px;border-radius:8px}
+.mprev audio{flex:1;height:36px;min-width:0}
+.mprev button{width:32px;height:32px;border-radius:50%;border:none;background:var(--bg);flex:none}
+
+#toast{position:absolute;left:50%;width:min(480px,calc(100% - 40px));top:calc(18px + env(safe-area-inset-top,0px));z-index:40;padding:12px 16px;border-radius:14px;background:var(--surface2);border:1px solid var(--gold);font-size:.85rem;text-align:center;opacity:0;transform:translate(-50%,-10px);transition:all .25s;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}#toast{transition:none}}
+
+
+</style>
+<style>
+/* ═══ RESPONSIVO ═══ */
+#sidebar{display:none}
+.dt-only{display:none}
+.dt-h1{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:700;padding:26px 20px 14px}
+
+/* tablet (retrato) e acima: coluna centralizada, listas em colunas, janelas centralizadas */
+@media (min-width:768px){
+  :root{--cw:760px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));column-gap:12px;align-items:start}
+  .grid>.note,.grid>.empty{grid-column:1/-1}
+  .paths{grid-template-columns:repeat(3,1fr)}
+  .path{flex-direction:column;align-items:flex-start;gap:8px}
+  .overlay{align-items:center;justify-content:center;padding:24px}
+  .sheet{max-width:560px;border-radius:26px;border:1px solid var(--border);max-height:90%}
+  #editor-sheet{max-width:660px}
+  .face .ft{font-size:1.3rem}
+  .face{min-height:280px}
+}
+
+/* desktop / 16:9 / tablet deitado: barra lateral como no app original */
+@media (min-width:1000px){
+  :root{--cw:980px}
+  #s-study,#s-browse,#s-newfolder,#s-settings,#s-trail,#s-groups,#s-group{--cw:780px}
+  #app{display:grid;grid-template-columns:260px 1fr}
+  #sidebar{display:flex;flex-direction:column;padding:28px 18px;background:var(--surface);border-right:1px solid var(--border);position:relative;z-index:2;height:100dvh;overflow-y:auto}
+  #sidebar .logo{font-size:1.6rem;flex:none}
+  .dt-sub{font-size:.72rem;color:var(--muted);margin:2px 0 28px}
+  #sidebar nav{display:flex;flex-direction:column;gap:8px}
+  .dt-nav{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;border:1px solid transparent;background:transparent;font-size:.95rem;font-weight:600;color:var(--muted);text-align:left}
+  .dt-nav:hover{background:var(--surface2)}
+  .dt-nav.on{background:var(--surface2);border-color:var(--border);color:var(--text)}
+  .home-hdr,.home-tabs,.home-sub{display:none}
+  .dt-only{display:block}
+  .face .ft{font-size:1.45rem}
+  .face{min-height:320px;padding:32px 30px}
+  .face img{max-height:38vh;width:auto;max-width:100%}
+}
+
+/* telas baixas: celular deitado e janelas pequenas */
+@media (max-height:540px){
+  .hdr{padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:6px}
+  .screen{padding-bottom:84px}
+  .face{min-height:110px;margin:10px 20px;padding:14px 16px}
+  .face .ft{font-size:1rem}
+  .face img{max-height:26vh;width:auto}
+  .grades button{padding:9px 4px}
+  .nav2 button{padding:10px}
+  .hint{padding:8px 24px}
+  #dock{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #dock .btn{padding:11px 26px}
+  .dt-h1{padding-top:14px;font-size:1.4rem}
+}
+
+
+</style>
+</head>
+<body>
+<noscript>O FlashMind precisa de JavaScript para funcionar.</noscript>
+<div id="app">
+  <aside id="sidebar"></aside>
+  <main id="main">
+  <div id="s-home" class="screen active"></div>
+  <div id="s-newfolder" class="screen"></div>
+  <div id="s-folder" class="screen"></div>
+  <div id="s-trail" class="screen"></div>
+  <div id="s-study" class="screen"></div>
+  <div id="s-browse" class="screen"></div>
+  <div id="s-settings" class="screen"></div>
+  <div id="s-groups" class="screen"></div>
+  <div id="s-group" class="screen"></div>
+  <div id="dock"></div>
+  <div id="editor" class="overlay"><div class="sheet" id="editor-sheet"></div></div>
+  <div id="modal" class="overlay" onclick="if(event.target===this)closeModal()"><div class="sheet" id="modal-sheet"></div></div>
+  <div id="toast"></div>
+  </main>
+</div>
+<script>
+/* ═══════════ ESTADO ═══════════
+   Mudança importante em relação ao app atual: pastas, cards e trilhas
+   se ligam por ID (não por posição na lista), então apagar ou reordenar
+   nunca quebra as referências. */
+const EMOJIS=['📚','🧠','🔬','🧮','🌍','⚗️','📝','🎯','💡','🏛️','🌱','⚡','🎨','🔭','🧬','💻','🎵','📐','❤️','🫀','🦷','🦴','🩺','🔑'];
+const KEY='flashmind_proto_v1';
+const $=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+
+</script>
+<script>
+let S=null, cur='s-home', nav=[], homeTab='folders';
+let curGroup=null, gf=null;
+let curFolder=null, curTrail=null, folderFilter='all';
+let nf=null, ed=null, sess=null, br=null, rec=null, nCards=10, pasteText='', oc=null;
+
+const NAT=(window.Android&&window.Android.saveState)?window.Android:null;
+function load(){
+  try{
+    if(NAT){const r=NAT.loadState();if(r)return JSON.parse(r)}
+    const r=localStorage.getItem(KEY);if(r)return JSON.parse(r)
+  }catch(e){}
+  return null
+}
+function save(){
+  try{
+    const j=JSON.stringify(S);
+    if(NAT){if(!NAT.saveState(j))toast('Não deu para salvar no dispositivo.')}
+    else localStorage.setItem(KEY,j)
+  }catch(e){toast('Não deu para salvar (armazenamento cheio).')}
+}
+
+</script>
+<script>
+/* Botão/gesto Voltar do celular (PWA): fecha modal/editor ou volta uma tela.
+   Retorna true se tratou o "voltar". Usado pelo popstate em web/pwa.js. */
+window.__nativeBack=function(){
+  try{
+    if($('modal')&&$('modal').classList.contains('open')){closeModal();return true}
+    if($('editor')&&$('editor').classList.contains('open')){closeEditor();return true}
+    if(cur!=='s-home'){back();return true}
+  }catch(e){}
+  return false
+};
+function stamp(){return new Date().toISOString().slice(0,19).replace(/[-:T]/g,'')}
+
+</script>
+<script>
+/* ═══════════ DADOS DE EXEMPLO ═══════════ */
+function mkCard(q,a,o){
+  o=o||{};
+  const c={id:uid(),q:q,a:a,srs:null,streak:o.streak||0};
+  if(o.started){
+    const day=86400000;
+    c.srs={intervalo:o.due?1:6,fator:2.5,repeticoes:o.streak||1,
+      proximaRevisao:new Date(Date.now()+(o.due?-day:3*day)).toISOString(),
+      started:true,lastReviewedAt:new Date(Date.now()-2*day).toISOString()};
+  }
+  return c;
+}
+function seed(){
+  const mk=(name,icon,cards)=>({id:uid(),name:name,icon:icon,cards:cards});
+  const etio=mk('Etiologia','🫀',[
+    mkCard('Qual é a principal causa de IC com fração de ejeção reduzida?','Doença arterial coronariana (cardiopatia isquêmica).',{streak:2}),
+    mkCard('Qual o fator de risco mais comum para insuficiência cardíaca?','Hipertensão arterial sistêmica.',{streak:2}),
+    mkCard('Cite causas de cardiomiopatia dilatada.','Álcool, miocardite viral e doença de Chagas, entre outras.',{streak:2}),
+    mkCard('Qual doença infecciosa é causa importante de IC na América Latina?','Doença de Chagas.',{streak:1}),
+    mkCard('Quais valvopatias causam sobrecarga de volume do ventrículo esquerdo?','Insuficiência mitral e insuficiência aórtica.'),
+    mkCard('Como uma taquiarritmia crônica pode causar IC?','Causa taquicardiomiopatia: dilatação e queda da função ventricular.')
+  ]);
+  const fisio=mk('Fisiopatologia','🧬',[
+    mkCard('Quais sistemas neuro-hormonais são ativados na IC?','Sistema nervoso simpático e sistema renina-angiotensina-aldosterona.'),
+    mkCard('O que é remodelamento ventricular?','Mudança de forma, tamanho e função do ventrículo após lesão ou sobrecarga, com dilatação e hipertrofia.'),
+    mkCard('Por que a IC causa congestão?','O baixo débito ativa a retenção de sódio e água, elevando as pressões de enchimento.'),
+    mkCard('Qual a diferença entre IC sistólica e diastólica?','Sistólica: ejeção reduzida. Diastólica: relaxamento e enchimento prejudicados, com fração de ejeção preservada.'),
+    mkCard('Qual o efeito da angiotensina II na IC?','Vasoconstrição, retenção de sódio e água e estímulo ao remodelamento.')
+  ]);
+  const manif=mk('Manifestações clínicas','🩺',[
+    mkCard('O que é ortopneia?','Falta de ar ao deitar, que melhora ao sentar ou elevar a cabeceira.'),
+    mkCard('O que é dispneia paroxística noturna?','Falta de ar súbita à noite, que acorda o paciente.'),
+    mkCard('Quais achados indicam congestão venosa sistêmica?','Turgência jugular, hepatomegalia e edema de membros inferiores.'),
+    mkCard('Qual bulha é típica da IC sistólica?','Terceira bulha (B3).'),
+    mkCard('Qual exame de sangue ajuda no diagnóstico de IC?','BNP ou NT-proBNP.')
+  ]);
+  const trat=mk('Tratamento','💡',[
+    mkCard('Quais os pilares do tratamento da IC com FE reduzida?','iECA/BRA/ARNI, betabloqueador, antagonista mineralocorticoide e iSGLT2.'),
+    mkCard('Qual classe alivia os sintomas de congestão?','Diuréticos de alça.'),
+    mkCard('Qual classe reduz mortalidade e deve ser iniciada com o paciente compensado?','Betabloqueadores (carvedilol, metoprolol succinato, bisoprolol).'),
+    mkCard('Quais medidas não farmacológicas são recomendadas?','Restrição de sódio, peso diário e exercício supervisionado.'),
+    mkCard('Quando indicar CDI?','Prevenção de morte súbita em FE ≤ 35% persistente apesar do tratamento otimizado.')
+  ]);
+  const farm=mk('Fármacos','⚗️',[
+    mkCard('Qual efeito adverso clássico dos iECA?','Tosse seca e angioedema.'),
+    mkCard('Qual o principal risco da espironolactona?','Hipercalemia (e ginecomastia).'),
+    mkCard('Quais fármacos compõem o ARNI?','Sacubitril + valsartana.'),
+    mkCard('Quais distúrbios eletrolíticos a furosemida causa?','Hipocalemia e hipomagnesemia.'),
+    mkCard('Qual o mecanismo dos iSGLT2?','Inibem a reabsorção de glicose no túbulo proximal, com glicosúria e natriurese; reduzem hospitalizações por IC.')
+  ]);
+  const cel=mk('Biologia – Células','🔬',[
+    mkCard('Qual organela produz a maior parte do ATP?','Mitocôndria.'),
+    mkCard('Onde ocorre a síntese de proteínas?','Nos ribossomos.'),
+    mkCard('Qual estrutura controla a entrada e saída de substâncias da célula?','Membrana plasmática.'),
+    mkCard('Qual organela guarda o DNA nas células eucarióticas?','O núcleo.')
+  ]);
+  const steps=[etio,fisio,manif,trat,farm].map(f=>({folderId:f.id,done:false}));
+  return {
+    folders:[etio,fisio,manif,trat,farm,cel],
+    trails:[{id:uid(),name:'Insuficiência cardíaca',icon:'🫀',steps:steps}],
+    settings:{lockMode:'soft',unlockPct:80,spaced:true,limit:{mode:'afterTrail',perDay:20}},
+    daily:{date:'',count:0},
+    groups:[]
+  };
+}
+
+
+</script>
+<script>
+/* ═══════════ REPETIÇÃO ESPAÇADA (SM-2 do app atual, sem mudanças) ═══════════ */
+const FIRST=8/24;
+function ensureSrs(c){if(!c.srs)c.srs={intervalo:0,fator:2.5,repeticoes:0,proximaRevisao:null,started:false,lastReviewedAt:null};return c.srs}
+const isNew=c=>!c.srs||!c.srs.started;
+/* Entra na revisão espaçada? Fora se o card, a pasta ou a trilha dela estiver marcado noReview (features/review). */
+const inReview=(c,f)=>{f=f||folderOf(c);if(!f||c.noReview||f.noReview)return false;const t=trailOf(f.id);return !(t&&t.noReview)};
+const isDue=c=>{const f=folderOf(c);return !!(c.srs&&c.srs.started&&c.srs.proximaRevisao&&new Date(c.srs.proximaRevisao)<=new Date()&&useSRS(f)&&inReview(c,f))};
+function applySM2(c,g){
+  const s=ensureSrs(c);s.started=true;
+  if(g===0){s.repeticoes=0;s.intervalo=FIRST;s.fator=Math.max(1.3,+(s.fator-.2).toFixed(2))}
+  else{
+    if(g===1)s.fator=Math.max(1.3,+(s.fator-.15).toFixed(2));
+    if(g===3)s.fator=+(s.fator+.15).toFixed(2);
+    s.repeticoes++;
+    if(s.repeticoes===1)s.intervalo=FIRST;
+    else if(s.repeticoes===2)s.intervalo=6;
+    else{let m=s.fator;if(g===1)m=1.2;else if(g===3)m=s.fator*1.3;s.intervalo=Math.max(1,Math.round(s.intervalo*m))}
+  }
+  s.proximaRevisao=new Date(Date.now()+s.intervalo*86400000).toISOString();
+  s.lastReviewedAt=new Date().toISOString();
+}
+function previewSM2(c){
+  const b=c.srs||{intervalo:0,fator:2.5,repeticoes:0},out={};
+  [0,1,2,3].forEach(g=>{
+    let r=b.repeticoes,f=b.fator,i=b.intervalo;
+    if(g===0){i=FIRST}else{
+      if(g===1)f=Math.max(1.3,f-.15);if(g===3)f=f+.15;
+      r++;
+      if(r===1)i=FIRST;else if(r===2)i=6;
+      else{let m=f;if(g===1)m=1.2;else if(g===3)m=f*1.3;i=Math.max(1,Math.round(i*m))}
+    }
+    out[g]=i;
+  });
+  return out;
+}
+const fmtDays=d=>d<1?Math.round(d*24)+'h':d>=30?Math.round(d/30)+'m':Math.round(d)+'d';
+
+/* ═══════════ REGRA DA TRILHA ═══════════
+   Card dominado = 2 acertos seguidos (Bom ou Fácil). Difícil e Errei zeram.
+   Etapa dominada = % de cards dominados >= meta (padrão 80%). Uma vez dominada, fica. */
+const mastered=c=>(c.streak||0)>=2;
+const fol=id=>S.folders.find(f=>f.id===id);
+const trail=id=>S.trails.find(t=>t.id===id);
+const trailOf=fid=>S.trails.find(t=>t.steps.some(s=>s.folderId===fid));
+const hasMedia=c=>!!(c.imgQ||c.imgA||c.audQ||c.audA||c.occ);
+function pctOf(f){return f&&f.cards.length?Math.round(f.cards.filter(mastered).length/f.cards.length*100):0}
+function firstOpen(t){return t.steps.findIndex(s=>!s.done)}
+function stepState(t,i){
+  const st=t.steps[i];
+  if(st.done)return 'done';
+  if(i===firstOpen(t))return 'current';
+  if(i===0||t.steps[i-1].done)return 'open';
+  return 'locked';
+}
+function isLocked(fid){
+  const t=trailOf(fid);if(!t)return false;
+  return stepState(t,t.steps.findIndex(s=>s.folderId===fid))==='locked';
+}
+function refreshAll(){
+  const msgs=[];
+  S.trails.forEach(t=>{
+    const before=t.steps.map((_,i)=>stepState(t,i));
+    t.steps.forEach(st=>{
+      if(st.done)return;
+      const f=fol(st.folderId);
+      if(f&&f.cards.length&&pctOf(f)>=S.settings.unlockPct){st.done=true;msgs.push('✅ Etapa dominada: '+f.name)}
+    });
+    t.steps.forEach((st,i)=>{
+      if(before[i]==='locked'&&stepState(t,i)!=='locked'){const f=fol(st.folderId);msgs.push('🔓 Liberada: '+(f?f.name:'próxima etapa'))}
+    });
+    if(trailComplete(t)){
+      let n=0;
+      t.steps.forEach(st=>{const f=fol(st.folderId);if(f)f.cards.forEach(c=>{if(!(c.srs&&c.srs.started)&&inReview(c,f)){scheduleFirst(c);n++}})});
+      if(n)msgs.push('🏁 Trilha concluída! A revisão espaçada começa agora: 1ª revisão em 8h.');
+    }
+  });
+  return msgs;
+}
+/* ═══ LIMITE DIÁRIO DE REVISÃO ═══
+   mode: 'off' (sem limite) | 'afterTrail' (só vale para trilhas já concluídas) | 'always'
+   Enquanto a trilha está em andamento, nada trava: você refaz quando quiser. */
+const todayStr=()=>new Date().toISOString().slice(0,10);
+function dailyCount(){if(S.daily.date!==todayStr())S.daily={date:todayStr(),count:0};return S.daily.count}
+const folderOf=c=>S.folders.find(f=>f.cards.some(x=>x.id===c.id));
+const trailComplete=t=>!!t&&t.steps.length>0&&t.steps.every(s=>s.done);
+function limitApplies(f){
+  const m=S.settings.limit.mode;
+  if(m==='off'||!f)return false;
+  if(m==='always')return true;
+  const t=trailOf(f.id);
+  return !!t&&trailComplete(t);
+}
+function limitedQueue(q){
+  let allow=Math.max(0,S.settings.limit.perDay-dailyCount()),cut=0;
+  const out=q.filter(c=>{
+    if(!limitApplies(folderOf(c)))return true;
+    if(allow>0){allow--;return true}
+    cut++;return false;
+  });
+  return {queue:out,cut:cut};
+}
+function bumpDaily(c){if(limitApplies(folderOf(c))){dailyCount();S.daily.count++}}
+/* Dois regimes:
+   • APRENDIZADO (trilha em andamento, ou revisão espaçada desativada): sem espera.
+     O card volta na mesma sessão até ter 2 acertos seguidos. Nada é agendado.
+   • REVISÃO ESPAÇADA (pasta solta, ou trilha já concluída): SM-2 com limite diário. */
+const spacedOn=()=>S.settings.spaced!==false;
+function useSRS(f){
+  if(!spacedOn()||!f)return false;
+  const t=trailOf(f.id);
+  return !t||trailComplete(t);
+}
+function scheduleFirst(c){
+  c.srs={intervalo:FIRST,fator:2.5,repeticoes:1,proximaRevisao:new Date(Date.now()+FIRST*864e5).toISOString(),started:true,lastReviewedAt:new Date().toISOString()};
+}
+const learnQueue=cards=>cards.filter(c=>(c.streak||0)<2);
+function folderQueue(f){return useSRS(f)?f.cards.filter(isDue).concat(f.cards.filter(c=>isNew(c)&&inReview(c,f))):learnQueue(f.cards)}
+function trailQueue(t){
+  if(spacedOn()&&trailComplete(t)){
+    return t.steps.reduce((a,st)=>{const f=fol(st.folderId);return f?a.concat(f.cards.filter(isDue)):a},[]);
+  }
+  let idxs=t.steps.map((_,i)=>i).filter(i=>{const s=stepState(t,i);return s==='current'||s==='open'});
+  if(!idxs.length)idxs=unlockedSteps(t);
+  return learnQueue(stepCards(t,idxs));
+}
+function dueAll(){return S.folders.filter(f=>!isLocked(f.id)).reduce((a,f)=>a.concat(f.cards.filter(isDue)),[])}
+
+
+</script>
+<script>
+/* ═══════════ NAVEGAÇÃO ═══════════ */
+function go(id,o){
+  o=o||{};
+  if(!o.noPush&&!o.replace&&cur&&cur!==id)nav.push(cur);
+  cur=id;
+  renderSidebar();
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));
+  ({'s-home':renderHome,'s-newfolder':renderNewFolder,'s-folder':renderFolder,'s-trail':renderTrail,'s-study':renderStudy,'s-browse':renderBrowse,'s-settings':renderSettings,'s-groups':renderGroups,'s-group':renderGroup})[id]();
+  $(id).scrollTop=0;
+}
+let lastAct='folders';
+function renderSidebar(){
+  let act=lastAct;
+  if(cur==='s-settings')act='settings';
+  else if(cur==='s-home')act=homeTab;
+  else if(cur==='s-trail')act='trails';
+  else if(cur==='s-groups'||cur==='s-group')act='groups';
+  else if(cur==='s-folder')act=(curFolder&&trailOf(curFolder))?'trails':'folders';
+  lastAct=act;
+  $('sidebar').innerHTML='<div class="logo">FlashMind<i></i></div><div class="dt-sub">Sua biblioteca de flashcards</div><nav>'+
+    [['folders','📂','Pastas'],['trails','🧭','Trilhas'],['groups','🗂️','Grupos'],['settings','⚙️','Configurações']].map(n=>'<button class="dt-nav '+(act===n[0]?'on':'')+'" onclick="navTo(\''+n[0]+'\')"><span>'+n[1]+'</span>'+n[2]+'</button>').join('')+'</nav>';
+}
+function navTo(k){
+  nav=[];
+  if(k==='settings')return go('s-settings',{replace:true});
+  if(k==='groups')return go('s-groups',{replace:true});
+  homeTab=k;go('s-home',{replace:true});
+}
+function back(){go(nav.pop()||'s-home',{noPush:true})}
+function dock(h){$('dock').innerHTML=h||''}
+let toastT=null;
+function toast(m,act){
+  const t=$('toast');
+  if(act){t.innerHTML='<span>'+esc(m)+'</span><button class="tbtn">'+esc(act.label)+'</button>';t.classList.add('act');t.querySelector('.tbtn').onclick=()=>{t.classList.remove('show');act.fn()}}
+  else{t.textContent=m;t.classList.remove('act')}
+  t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),act?5000:2600);
+}
+function openModal(h){$('modal-sheet').innerHTML='<div class="handle"></div>'+h;$('modal').classList.add('open')}
+function closeModal(){$('modal').classList.remove('open')}
+let confirmCb=null;
+function confirmBox(title,text,ok,cb){
+  confirmCb=cb;
+  openModal('<div class="stitle">'+esc(title)+'</div><div class="sdesc">'+esc(text)+'</div><div class="actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn" onclick="closeModal();confirmCb&&confirmCb()">'+esc(ok)+'</button></div>');
+}
+function emojiGrid(sel,fn){return '<div class="emoji-grid">'+EMOJIS.map(e=>'<button class="'+(e===sel?'on':'')+'" onclick="'+fn+'(\''+e+'\')" aria-label="Ícone '+e+'">'+e+'</button>').join('')+'</div>'}
+
+
+</script>
+<script>
+/* ═══════════ HOME ═══════════ */
+function setTab(t){homeTab=t;renderHome()}
+function renderHome(){
+  const lq=limitedQueue(dueAll()),due=lq.queue.length,capped=!due&&lq.cut>0;
+  const loose=S.folders.filter(f=>!trailOf(f.id)&&!groupOf('folder',f.id));
+  let list='';
+  if(homeTab==='folders'){
+    list=loose.length?loose.map(f=>{
+      const d=f.cards.filter(isDue).length;
+      return '<button class="row" onclick="openFolder(\''+f.id+'\')"><div class="ico">'+f.icon+'</div><div class="info"><div class="nm">'+esc(f.name)+(f.noReview?'<span class="pill mute">⏸️ fora da revisão</span>':'')+(d?'<span class="pill rose">'+d+' atrasado'+(d>1?'s':'')+'</span>':'')+'</div><div class="ds">'+f.cards.length+' card'+(f.cards.length!==1?'s':'')+'</div></div><div class="arr">›</div></button>';
+    }).join(''):'<div class="empty"><span class="em">📂</span><div class="et">Nenhuma pasta solta</div>Toque em <b>Nova pasta</b> para começar.</div>';
+    list+='<div class="note">Pastas que fazem parte de uma trilha aparecem dentro dela, na aba Trilhas.</div>';
+  }else{
+    const tl=S.trails.filter(t=>!groupOf('trail',t.id));
+    list=tl.length?tl.map(t=>{
+      const n=t.steps.length,d=t.steps.filter(s=>s.done).length,ci=firstOpen(t);
+      const cf=ci>=0?fol(t.steps[ci].folderId):null;
+      return '<button class="row" onclick="openTrail(\''+t.id+'\')"><div class="ico">'+t.icon+'</div><div class="info"><div class="nm">'+esc(t.name)+(t.noReview?'<span class="pill mute">⏸️ fora da revisão</span>':'')+'</div><div class="ds">'+d+' de '+n+' etapa'+(n!==1?'s':'')+' dominada'+(d!==1?'s':'')+(cf?' · agora: '+esc(cf.name):' · tudo dominado')+'</div><div class="bar"><div class="fill" style="width:'+(n?d/n*100:0)+'%"></div></div></div><div class="arr">›</div></button>';
+    }).join(''):'<div class="empty"><span class="em">🧭</span><div class="et">Nenhuma trilha ainda</div>Uma trilha reúne pastas em ordem: você só avança quando domina a etapa anterior.</div>';
+  }
+  $('s-home').innerHTML=
+    '<div class="hdr home-hdr"><div class="logo">FlashMind<i></i></div><button class="icon-btn" onclick="go(\'s-groups\')" aria-label="Grupos">🗂️</button><button class="icon-btn" onclick="go(\'s-settings\')" aria-label="Configurações">⚙️</button></div>'+
+    '<div class="sub home-sub">Sua biblioteca de flashcards</div><div class="dt-only dt-h1">'+(homeTab==='folders'?'📂 Pastas':'🧭 Trilhas')+'</div>'+
+    (due||capped?'<div class="banner" onclick="startLimited(dueAll(),\'Revisão geral\',null)"><div>'+(capped?'⏸️':'🔴')+'</div><div class="grow"><div class="t">'+(capped?'Meta diária atingida':due+' card'+(due>1?'s':'')+' atrasado'+(due>1?'s':''))+'</div><div class="s">'+(capped?lq.cut+' ficam para amanhã':(lq.cut?'Toque para revisar · '+lq.cut+' ficam para amanhã':'Toque para revisar'))+'</div></div><div>›</div></div>':'')+
+    '<div class="tabs home-tabs"><button class="tab '+(homeTab==='folders'?'on':'')+'" onclick="setTab(\'folders\')">📂 Pastas</button><button class="tab '+(homeTab==='trails'?'on':'')+'" onclick="setTab(\'trails\')">🧭 Trilhas</button></div>'+
+    '<div class="body"><div class="grid">'+list+'</div></div>';
+  dock(homeTab==='folders'?'<button class="btn" onclick="startNewFolder(null)">📂 Nova pasta</button>':'<button class="btn purple" onclick="openNewTrail()">🧭 Nova trilha</button>');
+}
+
+
+</script>
+<script>
+/* ═══════════ NOVA PASTA / NOVA ETAPA ═══════════ */
+function startNewFolder(trailId){nf={trailId:trailId||null,name:'',icon:EMOJIS[0],path:null,text:''};go('s-newfolder')}
+function nfIcon(e){nf.icon=e;renderNewFolder()}
+function nfPath(p){nf.path=p;renderNewFolder()}
+function syncN(fill){
+  document.querySelectorAll('.cnts button[data-n]').forEach(b=>b.classList.toggle('on',+b.dataset.n===nCards));
+  document.querySelectorAll('.copy-btn').forEach(b=>b.textContent='📋 Copiar prompt de '+nCards+' cards');
+  if(fill)document.querySelectorAll('.n-input').forEach(i=>i.value=nCards);
+}
+function setN(n){nCards=n;syncN(true)}
+function setNInput(v){const n=parseInt(v,10);if(!isNaN(n)&&n>=1)nCards=Math.min(100,n);syncN(false)}
+function cntChips(){
+  return '<div class="cnts">'+[5,10,15,20].map(n=>'<button data-n="'+n+'" class="'+(n===nCards?'on':'')+'" onclick="setN('+n+')">'+n+'</button>').join('')+'</div>'+
+    '<div style="margin:0 0 12px"><label class="label">Ou digite o número exato (1 a 100)</label><input class="input n-input" type="number" inputmode="numeric" min="1" max="100" value="'+nCards+'" oninput="setNInput(this.value)" onchange="this.value=nCards;syncN(false)"></div>';
+}
+function renderNewFolder(){
+  const isStep=!!nf.trailId;
+  const paths=[
+    ['manual','✏️','Criar à mão','Abre o editor direto e você escreve o card.'],
+    ['paste','📋','Colar da IA','Copie o prompt e cole os cards gerados.'],
+    ['fill','✍️','Preencher','Esconda palavras de um texto e digite.']
+  ].map(p=>'<button class="path '+(nf.path===p[0]?'on':'')+'" onclick="nfPath(\''+p[0]+'\')"><div class="pi">'+p[1]+'</div><div><div class="pt">'+p[2]+'</div><div class="pd">'+p[3]+'</div></div></button>').join('');
+  const panel=nf.path==='paste'?
+    '<div class="panel">'+aiSel()+'<div class="sdesc" style="margin-bottom:0">Quantos flashcards o prompt deve pedir?</div>'+cntChips()+
+    '<button class="btn ghost full copy-btn" onclick="copyPrompt()">📋 Copiar prompt de '+nCards+' cards</button>'+
+    '<textarea class="ta" style="margin-top:12px" placeholder="1.&#10;PERGUNTA: ...&#10;RESPOSTA: ..." oninput="nf.text=this.value">'+esc(nf.text)+'</textarea></div>':'';
+  $('s-newfolder').innerHTML=
+    '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">'+(isStep?'Nova etapa':'Nova pasta')+'</div></div>'+
+    '<div class="body" style="padding-top:12px">'+
+    '<div class="field"><label class="label">Nome</label><input class="input" maxlength="60" placeholder="'+(isStep?'Ex: Fisiopatologia':'Ex: Biologia – Células')+'" value="'+esc(nf.name)+'" oninput="nf.name=this.value"></div>'+
+    '<div class="field"><label class="label">Ícone</label>'+emojiGrid(nf.icon,'nfIcon')+'</div>'+
+    '<div class="field"><label class="label">Como você quer começar?</label><div class="paths">'+paths+'</div>'+panel+'</div>'+
+    '<button class="btn full" onclick="createFolder()" '+(nf.path?'':'style="opacity:.55"')+'>'+(nf.path?(isStep?'Criar etapa':'Criar pasta'):'Escolha como começar')+'</button></div>';
+  dock('');
+}
+function createFolder(){
+  const name=nf.name.trim();
+  if(!name)return toast('Digite um nome.');
+  if(!nf.path)return toast('Escolha como começar.');
+  let cards=[];
+  if(nf.path==='paste'){
+    cards=parseCards(nf.text).map(p=>mkCard(p.q,p.a));
+    if(!cards.length)return toast('Não encontrei cards. Confira o formato PERGUNTA / RESPOSTA.');
+  }
+  const f={id:uid(),name:name,icon:nf.icon,cards:cards};
+  S.folders.push(f);
+  if(nf.trailId){const t=trail(nf.trailId);if(t)t.steps.push({folderId:f.id,done:false})}
+  refreshAll();save();
+  curFolder=f.id;folderFilter='all';
+  const path=nf.path;
+  go('s-folder',{replace:true});
+  if(path==='manual')openEditor(null);
+  else if(path==='fill')openFill(null);
+  else toast('✅ Pasta criada com '+cards.length+' card'+(cards.length!==1?'s':'')+'.');
+}
+
+
+</script>
+<script>
+/* ═══════════ PARSER E PROMPT (mesmos do app) ═══════════ */
+function parseCards(text){
+  text=String(text).replace(/\r\n?/g,'\n').replace(/^[ \t]*```[^\n]*$/gm,'').replace(/\s*\[\d+(?:\s*[,\-–]\s*\d+)*\]/g,'');          /* citações: [1], [1, 2], [1-3] */
+  const fillRaw=/^\s*(?:\d{1,3}[.)]\s*|[-*•]\s+)?(?:LACUNA|PREENCHER|CLOZE|L)\s*[:\-]/i;
+  text=text.split('\n').map(l=>{
+    if(/\{\{/.test(l))l=l.replace(/^\s*(?:\d{1,3}[.)]\s+|[-*•]\s+)/,'');                              /* numeração/marcador antes da frase */
+    else if(fillRaw.test(l)){l=l.replace(/^\s*(?:\d{1,3}[.)]\s*|[-*•]\s+)/,'');l=l.replace(/\*\*([^*]+)\*\*/g,'{{$1}}')}   /* **termo** vira lacuna */
+    return l;
+  }).join('\n');
+  text=text.replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1').replace(/__([^_]+)__/g,'$1').replace(/_([^_]+)_/g,'$1');
+  const lines=text.split('\n').map(l=>l.trim());
+  const res=[];let cur=null;
+  const reNum=/^(\d{1,3})\s*[\.:\)]?\s*$/,reP=/^(?:PERGUNTA|FRENTE|FRONT|QUESTION|P)\s*[:\-]\s*(.+)/i,reR=/^(?:RESPOSTA|VERSO|BACK|ANSWER|R)\s*[:\-]\s*(.+)/i;
+  const reL=/^(?:LACUNA|PREENCHER|CLOZE|L)\s*[:\-]\s*(.+)/i,hasF=t=>/\{\{[^{}]+?\}\}/.test(t);
+  const sv=()=>{if(cur&&cur.q&&cur.a)res.push({q:cur.q,a:cur.a})};
+  for(const l of lines){
+    if(!l)continue;
+    if(reNum.test(l)){sv();cur={q:'',a:''};continue}
+    let m=l.match(reL);if(m){sv();cur=null;const tt=m[1].trim();if(hasF(tt))res.push({fill:tt});continue}
+    m=l.match(reP);if(m){sv();cur={q:m[1].trim(),a:''};continue}
+    m=l.match(reR);if(m&&cur){cur.a=m[1].trim();continue}
+    if(hasF(l)){sv();cur=null;res.push({fill:l});continue}                /* frase com {{ }} sem o "L:" */
+    if(cur){if(cur.a)cur.a+=' '+l;else if(cur.q)cur.q+=' '+l}
+  }
+  sv();
+  return res;
+}
+function buildPrompt(n){
+  return aiWrap('Você é especialista em criar material de estudo. Crie exatamente '+n+' flashcards rigorosamente no formato abaixo. Não repita cards anteriores.\n\nREGRAS:\n- PERGUNTA clara e objetiva. RESPOSTA completa mas concisa.\n- Varie o estilo (definição, exemplo, comparação, consequência).\n- Respostas suficientes para compreensão sem outra fonte.\n\nORDEM (obrigatória):\n- Organize os flashcards numa ordem de aprendizado, como uma aula: primeiro os conceitos básicos e definições, depois causas e mecanismos, depois detalhes, comparações e aplicações, e por último casos, exceções e pontos de atenção.\n- Cada card só pode depender do que já apareceu nos cards anteriores.\n- Agrupe os cards do mesmo subtópico, um logo após o outro.\n- A ordem deve seguir a lógica do conteúdo para quem está aprendendo, e não a ordem em que o assunto aparece nas fontes. Numere na ordem final e não embaralhe.\n\nFORMATO:\n1.\nPERGUNTA: Pergunta aqui?\nRESPOSTA: Resposta completa aqui.\n\n2.\nPERGUNTA: Outra pergunta aqui?\nRESPOSTA: Outra resposta completa aqui.\n\n... (continue até o '+n+'º flashcard)\n\nTEMA: [substitua pelo tema]');
+}
+function copyPrompt(){
+  const n=nCards,prompt=buildPrompt(n);
+  const ok=()=>toast('✅ Prompt com '+n+' flashcards copiado!');
+  const fb=()=>{const t=document.createElement('textarea');t.value=prompt;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){toast('Não consegui copiar.')}t.remove()};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(prompt).then(ok,fb);else fb();
+}
+
+
+/* ═══════════ DESTINO DO PROMPT (IA comum x NotebookLM) ═══════════
+   O NotebookLM tende a abrir o recurso Flashcards do Estúdio e não escreve o texto no chat.
+   Neste modo o prompt ganha um aviso no começo e um lembrete no fim para ele escrever tudo no chat. */
+const NBLM_HEAD='⚠️ NOTEBOOKLM, LEIA ANTES: responda AQUI NO CHAT, em texto puro. NÃO use o Estúdio nem o recurso de Flashcards/Cartões e NÃO gere quiz, resumo, mapa mental, áudio ou slides. Escreva você mesmo cada item, um abaixo do outro, no formato indicado, usando SOMENTE as fontes carregadas. Sem negrito, sem tabelas, sem números de citação como [1], sem introdução e sem comentários no final.\n\n';
+const NBLM_TAIL='\n\nLEMBRETE: entregue tudo escrito no chat, no formato acima. Não use o Estúdio.';
+const aiTarget=()=>(S.settings&&S.settings.aiTarget)==='nblm'?'nblm':'any';
+const CODE_RULE='\n\nFORMATO DE ENTREGA (obrigatório): escreva TODA a resposta dentro de um ÚNICO bloco de código (abra com ``` e feche com ```), em texto puro e exatamente no formato indicado acima. Sem negrito, sem markdown, sem tabelas, sem introdução e sem nenhum comentário antes ou depois do bloco.';
+const aiWrap=p=>aiTarget()==='nblm'?NBLM_HEAD+p+NBLM_TAIL:p+CODE_RULE;
+function setAiTarget(k){
+  S.settings.aiTarget=k;save();
+  if($('modal').classList.contains('open'))renderPaste();else renderNewFolder();
+}
+function aiSel(){
+  const b=(k,t)=>'<button class="'+(aiTarget()===k?'on':'')+'" onclick="setAiTarget(\''+k+'\')">'+t+'</button>';
+  return '<label class="label">Onde você vai colar o prompt?</label><div class="seg">'+b('any','ChatGPT, Claude, Gemini…')+b('nblm','NotebookLM')+'</div>'+
+    (aiTarget()==='nblm'?'<div class="sdesc" style="margin:6px 0 10px">O prompt avisa o NotebookLM para escrever tudo <b>no chat</b>, sem abrir os Flashcards do Estúdio. Use a caixa de chat, não o botão do Estúdio.</div>':'<div style="height:8px"></div>');
+}
+
+</script>
+<script>
+/* ═══════════ TELA DA PASTA ═══════════ */
+function openFolder(fid){
+  if(isLocked(fid)){
+    if(S.settings.lockMode==='hard')return toast('🔒 Domine a etapa anterior para abrir esta.');
+    const t=trailOf(fid),b=fol(t.steps[firstOpen(t)].folderId);
+    return confirmBox('Etapa trancada','Você ainda não dominou “'+(b?b.name:'a etapa anterior')+'”. Abrir mesmo assim?','Abrir mesmo assim',()=>{curFolder=fid;folderFilter='all';go('s-folder')});
+  }
+  curFolder=fid;folderFilter='all';go('s-folder');
+}
+function setFilter(f){folderFilter=f;renderFolder()}
+function toggleCard(id){const e=$('ci-'+id);if(e)e.classList.toggle('open')}
+function renderFolder(){
+  const f=fol(curFolder);
+  if(!f){go('s-home',{replace:true});return}
+  const t=trailOf(f.id),locked=isLocked(f.id);
+  const m=f.cards.filter(mastered).length,nm=f.cards.filter(c=>!hasMedia(c)).length,no=f.cards.filter(c=>c.noReview).length;
+  const shown=f.cards.map((c,i)=>({c:c,i:i})).filter(x=>folderFilter==='all'||(folderFilter==='off'?!!x.c.noReview:!hasMedia(x.c)));
+  const items=shown.length?shown.map(x=>{
+    const c=x.c,k=Math.min(2,c.streak||0);
+    return '<div class="ci'+(c.noReview?' off':'')+'" id="ci-'+c.id+'"><div class="ci-main" onclick="toggleCard(\''+c.id+'\')"><span class="num">#'+(x.i+1)+'</span><div class="ci-text"><div class="ci-q">'+(c.occ?occListQ(c):c.fill?fillListQ(c):esc(c.q||(c.imgQ?'🖼️ imagem':'🎧 áudio')))+'</div><div class="ci-a">'+(c.occ?occView(c,true):esc(c.a||(c.imgA?'🖼️ imagem':'🎧 áudio')))+'</div><div class="ci-meta">'+(c.fill?'<span>✍️</span>':'')+((c.imgQ||c.imgA||c.occ)?'<span>🖼️</span>':'')+((c.audQ||c.audA)?'<span>🎧</span>':'')+(c.noReview?'<span title="Fora da revisão">⏸️</span>':'')+'<span class="dots '+(k>=2?'on':'')+'" title="Acertos seguidos">'+'●'.repeat(k)+'○'.repeat(2-k)+'</span></div><div class="ci-ins"><button onclick="event.stopPropagation();insMenu(\''+c.id+'\',0)">＋ Acima</button><button onclick="event.stopPropagation();insMenu(\''+c.id+'\',1)">＋ Abaixo</button></div><div class="ci-ins"><button onclick="event.stopPropagation();toggleCardReview(\''+c.id+'\')">'+(c.noReview?'🔁 Incluir na revisão':'⏸️ Tirar da revisão')+'</button></div></div></div><button class="ci-edit" onclick="'+editCall(c)+'" aria-label="Editar card">✏️</button></div>';
+  }).join(''):'<div class="empty"><span class="em">'+(f.cards.length?'🎉':'🃏')+'</span><div class="et">'+(f.cards.length?'Todos os cards têm mídia':'Pasta vazia')+'</div>'+(f.cards.length?'':'Use os botões acima para adicionar cards.')+'</div>';
+  $('s-folder').innerHTML=
+    '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">'+f.icon+' '+esc(f.name)+'</div><button class="icon-btn" onclick="shareDlg(\'folder\',curFolder)" aria-label="Compartilhar ou salvar pasta">📤</button><button class="icon-btn" onclick="deleteFolder()" aria-label="Excluir pasta">🗑️</button></div>'+
+    '<div class="chips"><span class="chip"><b>'+f.cards.length+'</b> cards</span><span class="chip"><b>'+m+'</b> dominados ('+pctOf(f)+'%)</span>'+(t?'<span class="chip">🧭 '+esc(t.name)+'</span>':'')+(t&&t.noReview?'<span class="chip">⏸️ Trilha fora da revisão</span>':'<button class="chip '+(f.noReview?'':'on')+'" onclick="toggleFolderReview()">'+(f.noReview?'⏸️ Fora da revisão':'🔁 Na revisão')+'</button>')+'</div>'+
+    (locked?'<div class="lockbar">🔒 Esta etapa ainda está trancada. Você abriu por sua escolha, então o progresso dela já conta.</div>':'')+
+    '<div class="tools"><button class="main" onclick="openEditor(null)">＋ Novo<br>card</button><button onclick="openPaste()">📋 Colar<br>da IA</button><button onclick="openFill(null)">✍️ Preencher</button></div>'+
+    (f.cards.length?'<div class="chips" style="padding-top:0"><button class="chip '+(folderFilter==='all'?'on':'')+'" onclick="setFilter(\'all\')">Todos ('+f.cards.length+')</button><button class="chip '+(folderFilter==='nomedia'?'on':'')+'" onclick="setFilter(\'nomedia\')">Sem mídia ('+nm+')</button>'+(no?'<button class="chip '+(folderFilter==='off'?'on':'')+'" onclick="setFilter(\'off\')">Fora da revisão ('+no+')</button>':'')+'</div>':'')+
+    '<div class="body"><div class="grid">'+items+'</div></div>';
+  dock(f.cards.length?'<button class="btn" onclick="openModes(\'folder\')">▶ Estudar agora</button>':'');
+}
+function deleteFolder(){
+  const f=fol(curFolder);if(!f)return;
+  const t=trailOf(f.id);
+  confirmBox('Excluir pasta?','“'+f.name+'” e seus '+f.cards.length+' card'+(f.cards.length!==1?'s':'')+' serão apagados'+(t?' e a etapa sai da trilha “'+t.name+'”':'')+'. Isso não pode ser desfeito. Se quiser guardar uma cópia, exporte antes em Configurações.','Excluir',()=>{
+    const id=f.id,tr=trailOf(id);
+    S.folders=S.folders.filter(x=>x.id!==id);
+    S.trails.forEach(x=>{x.steps=x.steps.filter(s=>s.folderId!==id)});
+    dropFromGroups('folder',id);
+    const msgs=refreshAll();save();
+    curFolder=null;folderFilter='all';
+    if(tr){curTrail=tr.id;nav=['s-home'];homeTab='trails';go('s-trail',{replace:true})}
+    else{nav=[];go('s-home',{replace:true})}
+    toast(msgs.length?msgs.join('  ·  '):'🗑️ Pasta excluída.');
+  });
+}
+function deleteCard(id){
+  const f=fol(curFolder);if(!f)return;
+  const c=f.cards.find(x=>x.id===id);if(!c)return;
+  const label=(c.q||(c.imgQ?'(imagem)':'(áudio)')).slice(0,80);
+  confirmBox('Excluir card?','“'+label+'” será apagado desta pasta. Isso não pode ser desfeito.','Excluir',()=>{
+    const fo=fol(curFolder);if(!fo)return;
+    fo.cards=fo.cards.filter(x=>x.id!==id);
+    refreshAll();save();renderFolder();
+    toast('🗑️ Card excluído.');
+  });
+}
+function edDelete(){
+  if(!ed||ed.idx===null)return;
+  const f=fol(ed.folderId),c=f&&f.cards[ed.idx];if(!c)return;
+  const id=c.id;
+  closeEditor();
+  deleteCard(id);
+}
+
+</script>
+<script>
+/* ── inserir entre cards existentes ── */
+let insRef=null,insPend=null,pasteRef=null;
+function insIdx(f,ref){if(!ref)return -1;const i=f.cards.findIndex(c=>c.id===ref.id);return i<0?-1:i+(ref.after?1:0)}
+function insMenu(id,after){
+  const f=fol(curFolder),i=f?f.cards.findIndex(c=>c.id===id):-1;if(i<0)return;
+  insPend={id:id,after:!!after};
+  openModal('<div class="stitle">Inserir '+(after?'depois':'antes')+' do card #'+(i+1)+'</div><div class="sdesc">Escolha o que colocar nesse ponto.</div>'+
+    '<button class="btn full" onclick="insGo(\'card\')">＋ Card novo</button>'+
+    '<button class="btn ghost full" style="margin-top:8px" onclick="insGo(\'paste\')">📋 Colar da IA</button>'+
+    '<button class="btn ghost full" style="margin-top:8px" onclick="insGo(\'fill\')">✍️ Preencher (lacunas)</button>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>');
+}
+function insGo(k){const ref=insPend;insPend=null;closeModal();insRef=ref;if(k==='card')openEditor(null);else if(k==='paste')openPaste();else if(k==='fill')openFill(null)}
+function pasteDesc(){const f=fol(curFolder),i=insIdx(f,pasteRef);return pasteRef&&i>=0?'Os cards entram '+(pasteRef.after?'depois':'antes')+' do card #'+(pasteRef.after?i:i+1)+', na ordem em que vieram.':'Os cards entram no fim desta pasta.'}
+let pasteKind='normal';
+function openPaste(){pasteRef=insRef;insRef=null;pasteText='';pasteKind='normal';renderPaste()}
+function setPasteKind(k){pasteKind=k;renderPaste()}
+
+function renderPaste(){
+  const fill=pasteKind==='fill',sb=(k,t)=>'<button class="'+(pasteKind===k?'on':'')+'" onclick="setPasteKind(\''+k+'\')">'+t+'</button>',o=pfGet();
+  const sg=(key,val,t)=>'<button class="'+(o[key]===val?'on':'')+'" onclick="pfSet({'+key+':'+(typeof val==='string'?'\''+val+'\'':val)+'})">'+t+'</button>';
+  openModal('<div class="stitle">Colar cards da IA</div><div class="sdesc">'+pasteDesc()+'</div>'+
+    '<div class="seg" style="margin-bottom:10px">'+sb('normal','Cards normais')+sb('fill','Preencher')+'</div>'+aiSel()+
+    (fill?'<div class="sdesc" style="margin:0 0 6px">A IA devolve linhas <b>L: frase com {{termo}}</b> (ou {{termo1|termo2}} com sinônimo). Cada lacuna vira um card.</div>'+cntChips()+
+      '<label class="label">Estilo da frase</label><div class="seg">'+sg('style','mix','Misto')+sg('style','stmt','Afirmações')+sg('style','ask','Perguntas')+'</div>'+
+      '<label class="label">Lacunas por frase</label><div class="seg">'+sg('per',1,'1')+sg('per',2,'até 2')+sg('per',3,'até 3')+'</div>'+
+      '<label class="label">Tipos de termo</label><div class="pchips">'+PF_TYPES.map(x=>'<button class="pchip '+(o.types.indexOf(x[0])>=0?'on':'')+'" onclick="pfType(\''+x[0]+'\')">'+x[1]+'</button>').join('')+'</div>'+
+      '<label class="pcheck"><input type="checkbox" '+(o.src?'checked':'')+' onchange="pfSet({src:this.checked})"> Usar somente as fontes carregadas</label>'+
+      '<button class="btn full copy-btn" style="margin-top:10px" onclick="copyAny(fillPromptCreate(nCards),\'✅ Prompt de \'+nCards+\' frases copiado!\')">📋 Copiar prompt: criar \'+nCards+\' frases</button>'+
+      '<button class="btn ghost full copy-btn" style="margin-top:8px" onclick="copyAny(fillPromptMark(),\'✅ Prompt copiado! Troque [COLE AQUI] pelo seu texto.\')">📋 Copiar prompt: marcar o meu texto</button>':
+      cntChips()+'<button class="btn ghost full copy-btn" onclick="copyPrompt()">📋 Copiar prompt de '+nCards+' cards</button>')+
+    '<textarea class="ta" style="margin-top:12px" placeholder="'+(fill?'L: A fotossíntese ocorre nos {{cloroplastos}}.':'1.&#10;PERGUNTA: ...&#10;RESPOSTA: ...')+'" oninput="pasteText=this.value">'+esc(pasteText)+'</textarea>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn wide" onclick="addPasted()">＋ Adicionar</button></div>');
+}
+function addPasted(){
+  const items=parseCards(pasteText);
+  if(!items.length)return toast('Não encontrei cards. Confira o formato.');
+  const f=fol(curFolder);let at=insIdx(f,pasteRef),fr=0,fc=0,nm=0;
+  items.forEach(p=>{
+    if(p.fill){const n=fillSync(f,uid(),p.fill,{},at);if(n){fr++;fc+=n;if(at>=0)at+=n}}
+    else{const c=mkCard(p.q,p.a);if(at>=0){f.cards.splice(at,0,c);at++}else f.cards.push(c);nm++}
+  });
+  const asked=nCards;pasteRef=null;
+  refreshAll();save();closeModal();renderFolder();
+  const pl=(k,a,b)=>k+' '+(k===1?a:b);let msg='✅ ';
+  if(fr){msg+=pl(fr,'frase','frases')+' → '+pl(fc,'card','cards');if(fc>fr)msg+=' (algumas têm mais de uma lacuna)';if(nm)msg+=' + '+pl(nm,'card normal','cards normais');if(fr!==asked&&!nm)msg+=' · ⚠️ você pediu '+asked+', vieram '+fr}
+  else msg+=pl(nm,'card adicionado','cards adicionados');
+  toast(msg+'.');
+}
+
+
+</script>
+<script>
+/* ═══════════ O QUE ENTRA NA REVISÃO ESPAÇADA ═══════════
+   noReview=true marca card, pasta ou trilha como FORA da revisão. Sem a marca, entra (padrão).
+   Só afeta a revisão espaçada (vencidos e novos): o aprendizado da trilha e as sessões livres não mudam.
+   Os dados do SM-2 ficam guardados: ao voltar para a revisão, o card retoma de onde estava.
+   A regra em si (inReview) está em core/srs.js. */
+function reviewNote(f){
+  const t=trailOf(f.id);
+  return t&&!trailComplete(t)?' · vale depois de concluir a trilha':'';
+}
+function flipReview(o){if(o.noReview)delete o.noReview;else o.noReview=true;return !o.noReview}
+function toggleCardReview(id){
+  const f=fol(curFolder);if(!f)return;
+  const c=f.cards.find(x=>x.id===id);if(!c)return;
+  const on=flipReview(c);
+  refreshAll();save();                                   /* card reincluído numa trilha concluída volta a ser agendado */
+  if(folderFilter==='off'&&!f.cards.some(x=>x.noReview))folderFilter='all';
+  renderFolder();
+  const e=$('ci-'+id);if(e)e.classList.add('open');
+  toast((on?'🔁 Card na revisão':'⏸️ Card fora da revisão')+reviewNote(f));
+}
+function toggleFolderReview(){
+  const f=fol(curFolder);if(!f)return;
+  const on=flipReview(f);
+  refreshAll();save();renderFolder();
+  toast((on?'🔁 Pasta na revisão':'⏸️ Pasta fora da revisão')+reviewNote(f));
+}
+function toggleTrailReview(){
+  const t=trail(curTrail);if(!t)return;
+  const on=flipReview(t);
+  refreshAll();save();renderTrail();
+  toast(on?'🔁 Trilha na revisão':'⏸️ Trilha fora da revisão: nenhum card dela fica atrasado.');
+}
+
+</script>
+<script>
+/* ═══════════ EDITOR DE CARD (com navegação ‹ ›) ═══════════ */
+function blankEd(fid){return {folderId:fid,idx:null,q:'',a:'',imgQ:null,imgA:null,audQ:null,audA:null}}
+function loadEd(fid,idx){const c=fol(fid).cards[idx];ed={folderId:fid,idx:idx,q:c.q,a:c.a,imgQ:c.imgQ,imgA:c.imgA,audQ:c.audQ,audA:c.audA}}
+function openEditor(cardId){
+  const f=fol(curFolder);
+  if(cardId===null){ed=blankEd(f.id);ed.at=insIdx(f,insRef);insRef=null}
+  else loadEd(f.id,f.cards.findIndex(c=>c.id===cardId));
+  renderEditor();$('editor').classList.add('open');
+}
+function renderEditor(){
+  const f=fol(ed.folderId),isNewC=ed.idx===null,last=!isNewC&&nextTextIdx(f,ed.idx,1)<0;
+  $('editor-sheet').innerHTML=
+    '<div class="handle"></div><div class="ed-head"><div class="grow"><div class="ed-title">'+(isNewC?'Novo card':'Editar card #'+(ed.idx+1))+'</div><div class="ed-count">'+esc(f.name)+' · '+(isNewC?(ed.at>=0?'entra como #'+(ed.at+1):'card '+(f.cards.length+1)):(ed.idx+1)+' / '+f.cards.length)+'</div></div>'+
+    (isNewC?'':'<div class="ed-nav"><button onclick="edNav(-1)" aria-label="Card anterior" '+(nextTextIdx(f,ed.idx,-1)<0?'disabled style="opacity:.3"':'')+'>‹</button><button onclick="edNav(1)" aria-label="Próximo card" '+(last?'disabled style="opacity:.3"':'')+'>›</button></div>')+'</div>'+
+    '<div class="ed-side"><label class="label">🔍 Pergunta</label><textarea class="ta" id="ed-q" oninput="ed.q=this.value">'+esc(ed.q)+'</textarea></div>'+
+    '<div class="ed-side"><label class="label">💡 Resposta</label><textarea class="ta" id="ed-a" oninput="ed.a=this.value">'+esc(ed.a)+'</textarea></div>'+
+    (isNewC?'':'<button class="btn ghost full" style="color:var(--rose);margin-bottom:10px" onclick="edDelete()">🗑️ Excluir este card</button>')+
+    '<div class="actions"><button class="btn ghost" onclick="closeEditor()">Fechar</button>'+
+    '<button class="btn ghost" onclick="edSave()">💾 Salvar</button>'+
+    '<button class="btn wide" onclick="edSaveNext()">'+(isNewC?'Salvar e criar próximo':(last?'Salvar e fechar':'Salvar e próximo ›'))+'</button></div>';
+}
+
+</script>
+<script>
+function closeEditor(){
+    $('editor').classList.remove('open');ed=null;fe=null;feActive=false;
+  if(cur==='s-folder')renderFolder();
+}
+function edCommit(){
+  const q=ed.q.trim(),a=ed.a.trim();
+  if(!q){toast('Digite a pergunta.');return false}
+  if(!a){toast('Digite a resposta.');return false}
+  const f=fol(ed.folderId);
+  let c;
+  if(ed.idx===null){c=mkCard(q,a);if(ed.at>=0&&ed.at<=f.cards.length){f.cards.splice(ed.at,0,c);ed.idx=ed.at}else{f.cards.push(c);ed.idx=f.cards.length-1}}
+  else c=f.cards[ed.idx];
+  c.q=q;c.a=a;
+  refreshAll();save();return true;
+}
+function edSave(){if(edCommit())closeEditor()}
+function edSaveNext(){
+  const wasNew=ed.idx===null,nat=ed.at>=0?ed.at+1:-1;
+  if(!edCommit())return;
+  const f=fol(ed.folderId);
+  if(wasNew){ed=blankEd(ed.folderId);ed.at=nat;toast('✅ Card salvo. Crie o próximo.')}
+  else if(nextTextIdx(f,ed.idx,1)>=0)loadEd(ed.folderId,nextTextIdx(f,ed.idx,1));
+  else{closeEditor();return}
+  renderEditor();if(cur==='s-folder')renderFolder();
+}
+function edNav(dir){
+  if(ed.idx===null)return;
+  const f=fol(ed.folderId),n=nextTextIdx(f,ed.idx,dir);
+  if(n<0)return;
+  if(!edCommit())return;   /* salva o card atual antes de sair dele */
+  loadEd(ed.folderId,n);renderEditor();if(cur==='s-folder')renderFolder();
+}
+
+
+</script>
+<script>
+/* ═══════════ TRILHAS ═══════════ */
+function openNewTrail(){
+  nf={icon:'🫀',name:''};
+  openModal('<div class="stitle">Nova trilha</div><div class="sdesc">Uma trilha reúne etapas em ordem. Depois você cria cada etapa e cola os cards dela.</div>'+
+    '<div class="field"><label class="label">Nome</label><input class="input" maxlength="60" placeholder="Ex: Insuficiência cardíaca" oninput="nf.name=this.value"></div>'+
+    '<div class="field"><label class="label">Ícone</label><div id="tr-emoji">'+emojiGrid(nf.icon,'trIcon')+'</div></div>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn purple wide" onclick="createTrail()">Criar trilha</button></div>');
+}
+function trIcon(e){nf.icon=e;$('tr-emoji').innerHTML=emojiGrid(e,'trIcon')}
+function createTrail(){
+  const name=(nf.name||'').trim();if(!name)return toast('Digite um nome.');
+  const t={id:uid(),name:name,icon:nf.icon,steps:[]};S.trails.push(t);save();closeModal();
+  curTrail=t.id;go('s-trail');
+}
+function openTrail(id){curTrail=id;go('s-trail')}
+function renderTrail(){
+  const t=trail(curTrail);
+  if(!t){go('s-home',{replace:true});return}
+  const n=t.steps.length,d=t.steps.filter(s=>s.done).length,pct=S.settings.unlockPct;
+  const steps=n?t.steps.map((st,i)=>{
+    const f=fol(st.folderId);if(!f)return '';
+    const state=stepState(t,i),p=pctOf(f);
+    const ico={done:'✅',current:'🟢',open:'🟢',locked:'🔒'}[state];
+    return '<div class="step '+state+'"><div class="step-ico">'+ico+'</div><div class="step-info" onclick="openFolder(\''+f.id+'\')"><div class="step-name">'+(i+1)+'. '+f.icon+' '+esc(f.name)+'</div><div class="step-sub">'+f.cards.length+' cards · '+p+'% dominado'+(state==='done'?'':' (meta '+pct+'%)')+(f.cards.length?'':' · adicione cards')+(f.noReview?' · ⏸️ fora da revisão':'')+'</div><div class="bar"><div class="fill" style="width:'+p+'%"></div>'+(state==='done'?'':'<div class="mark" style="left:'+pct+'%"></div>')+'</div></div><div class="step-ctl"><button onclick="moveStep('+i+',-1)" '+(i===0?'disabled':'')+' aria-label="Subir etapa">▲</button><button onclick="moveStep('+i+',1)" '+(i===n-1?'disabled':'')+' aria-label="Descer etapa">▼</button><button onclick="removeStep('+i+')" aria-label="Tirar da trilha">✕</button></div></div>';
+  }).join(''):'<div class="empty"><span class="em">🧭</span><div class="et">Trilha sem etapas</div>Crie a primeira etapa ou adicione uma pasta que você já tem.</div>';
+  $('s-trail').innerHTML=
+    '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">'+t.icon+' '+esc(t.name)+'</div><button class="icon-btn" onclick="shareDlg(\'trail\',curTrail)" aria-label="Compartilhar ou salvar trilha">📤</button><button class="icon-btn" onclick="deleteTrail()" aria-label="Excluir trilha">🗑️</button></div>'+
+    '<div class="body" style="padding-top:4px"><div class="note" style="padding-bottom:6px">'+d+' de '+n+' etapa'+(n!==1?'s':'')+' dominada'+(d!==1?'s':'')+'</div><div class="bar" style="margin:0 0 10px"><div class="fill" style="width:'+(n?d/n*100:0)+'%"></div></div><div class="note">'+spacedNote(n,d,t)+'</div>'+(n?'<div class="chips" style="padding:0 0 10px"><button class="chip '+(t.noReview?'':'on')+'" onclick="toggleTrailReview()">'+(t.noReview?'⏸️ Trilha fora da revisão':'🔁 Trilha na revisão')+'</button></div>':'')+steps+
+    '<div class="addrow"><button class="btn ghost" onclick="startNewFolder(\''+t.id+'\')">＋ Nova etapa</button><button class="btn ghost" onclick="openAddExisting()">＋ Pasta existente</button></div></div>';
+  const q=trailQueue(t),allDone=n>0&&d===n;
+  dock(n?'<button class="btn" onclick="openModes(\'trail\')">'+(allDone?'▶ Revisar atrasados':'▶ Estudar etapa atual')+'</button>':'');
+}
+function spacedNote(n,d,t){
+  if(!n)return '';
+  if(!spacedOn())return '🔁 Revisão espaçada desativada nas configurações.';
+  if(t&&t.noReview)return '⏸️ Esta trilha está fora da revisão espaçada: nenhum card dela fica atrasado.';
+  return d<n?'🔁 A revisão espaçada só começa depois que você concluir a trilha inteira. Até lá, refaça as etapas sem esperar.':'🔁 Trilha concluída: seus cards estão na revisão espaçada.';
+}
+function moveStep(i,dir){
+  const t=trail(curTrail),j=i+dir;if(j<0||j>=t.steps.length)return;
+  const x=t.steps[i];t.steps[i]=t.steps[j];t.steps[j]=x;save();renderTrail();
+}
+function removeStep(i){
+  const t=trail(curTrail),f=fol(t.steps[i].folderId);
+  confirmBox('Tirar da trilha?','“'+(f?f.name:'Etapa')+'” continua existindo como pasta solta, com todos os cards.','Tirar da trilha',()=>{t.steps.splice(i,1);refreshAll();save();renderTrail()});
+}
+/* Excluir trilha: "Excluir tudo" (trilha + pastas das etapas) ou "só a trilha" (pastas ficam soltas) */
+function trailPlan(t){
+  const ids=[...new Set(t.steps.map(x=>x.folderId))].filter(id=>fol(id)),keep=[],del=[];
+  ids.forEach(id=>{(S.trails.some(x=>x.id!==t.id&&x.steps.some(st=>st.folderId===id))?keep:del).push(id)});
+  return{del,keep,cards:del.reduce((n,id)=>n+fol(id).cards.length,0)};
+}
+function deleteTrail(){
+  const t=trail(curTrail);if(!t)return;
+  const p=trailPlan(t),n=p.del.length+p.keep.length,pl=(k,a,b)=>k+' '+(k===1?a:b);
+  let d='“'+t.name+'” '+(n?'tem '+pl(n,'pasta de etapa','pastas de etapas')+(p.del.length?', com '+pl(p.cards,'card','cards')+' que seriam apagados':'')+'.':'não tem etapas.');
+  if(p.keep.length)d+=' '+pl(p.keep.length,'pasta também está','pastas também estão')+' em outra trilha e será mantida.';
+  if(p.del.length)d+=' Excluir tudo não pode ser desfeito. Para guardar uma cópia, exporte antes em Configurações.';
+  openModal('<div class="stitle">Excluir trilha?</div><div class="sdesc">'+esc(d)+'</div>'+
+    (p.del.length?'<button class="btn danger full" onclick="doDeleteTrail(true)">🗑️ Excluir tudo ('+pl(p.del.length,'pasta','pastas')+' · '+pl(p.cards,'card','cards')+')</button>':'')+
+    '<button class="btn ghost full" style="margin-top:8px" onclick="doDeleteTrail(false)">Excluir só a trilha (manter as pastas)</button>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>');
+}
+function doDeleteTrail(all){
+  const t=trail(curTrail);if(!t)return;
+  const p=all?trailPlan(t):{del:[],keep:[],cards:0};
+  closeModal();
+  S.trails=S.trails.filter(x=>x.id!==t.id);dropFromGroups('trail',t.id);
+  p.del.forEach(id=>{S.folders=S.folders.filter(x=>x.id!==id);S.trails.forEach(x=>{x.steps=x.steps.filter(st=>st.folderId!==id)});dropFromGroups('folder',id)});
+  const msgs=refreshAll();save();curFolder=null;nav=[];go('s-home',{replace:true});
+  const plr=(k,a,b)=>k+' '+(k===1?a:b);
+  let m=all?'🗑️ Trilha e '+plr(p.del.length,'pasta excluída','pastas excluídas'):'🗑️ Trilha excluída';
+  if(all&&p.keep.length)m+=' · '+plr(p.keep.length,'pasta mantida','pastas mantidas')+' (em outra trilha)';
+  toast(m+(msgs.length?'  ·  '+msgs.join('  ·  '):'')+'.');
+}
+function openAddExisting(){
+  const loose=S.folders.filter(f=>!trailOf(f.id)&&!groupOf('folder',f.id));
+  openModal('<div class="stitle">Adicionar pasta existente</div><div class="sdesc">Ela entra no fim da fila.</div>'+
+    (loose.length?loose.map(f=>'<button class="row" onclick="addExisting(\''+f.id+'\')"><div class="ico">'+f.icon+'</div><div class="info"><div class="nm">'+esc(f.name)+'</div><div class="ds">'+f.cards.length+' cards</div></div></button>').join(''):'<div class="empty">Nenhuma pasta solta disponível.</div>')+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>');
+}
+function addExisting(fid){trail(curTrail).steps.push({folderId:fid,done:false});refreshAll();save();closeModal();renderTrail()}
+
+
+</script>
+<script>
+/* ═══════════ GRUPOS ═══════════
+   Um grupo guarda pastas e trilhas fora da tela inicial.
+   S.groups = [{id,name,icon,items:[{kind:'folder'|'trail',id}]}]
+   Cada pasta/trilha fica em no máximo um grupo. Os cards continuam
+   entrando na revisão normalmente, mesmo guardados. */
+const grp=id=>S.groups.find(g=>g.id===id);
+function groupOf(kind,id){return (S.groups||[]).find(g=>g.items.some(i=>i.kind===kind&&i.id===id))}
+function dropFromGroups(kind,id){S.groups.forEach(g=>{g.items=g.items.filter(i=>!(i.kind===kind&&i.id===id))})}
+function cleanGroups(){
+  const seen=new Set();
+  S.groups.forEach(g=>{
+    if(!Array.isArray(g.items))g.items=[];
+    g.items=g.items.filter(i=>{
+      const k=i.kind+':'+i.id;
+      if(seen.has(k))return false;
+      const ok=i.kind==='folder'?!!(fol(i.id)&&!trailOf(i.id)):i.kind==='trail'?!!trail(i.id):false;
+      if(ok)seen.add(k);
+      return ok;
+    });
+  });
+}
+function plural(n,a,b){return n+' '+(n===1?a:b)}
+function renderGroups(){
+  const list=S.groups.length?S.groups.map(g=>{
+    const nfo=g.items.filter(i=>i.kind==='folder').length,ntr=g.items.filter(i=>i.kind==='trail').length;
+    const parts=[];
+    if(nfo)parts.push(plural(nfo,'pasta','pastas'));
+    if(ntr)parts.push(plural(ntr,'trilha','trilhas'));
+    return '<button class="row" onclick="openGroup(\''+g.id+'\')"><div class="ico">'+g.icon+'</div><div class="info"><div class="nm">'+esc(g.name)+'</div><div class="ds">'+(parts.join(' · ')||'Vazio')+'</div></div><div class="arr">›</div></button>';
+  }).join(''):'<div class="empty"><span class="em">🗂️</span><div class="et">Nenhum grupo ainda</div>Um grupo guarda pastas e trilhas fora da tela inicial.</div>';
+  $('s-groups').innerHTML=
+    '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">🗂️ Grupos</div></div>'+
+    '<div class="sub">Guarde pastas e trilhas para tirar da tela inicial</div>'+
+    '<div class="body"><div class="grid">'+list+'</div></div>';
+  dock('<button class="btn purple" onclick="openNewGroup()">🗂️ Novo grupo</button>');
+}
+function openGroup(id){curGroup=id;go('s-group')}
+function groupForm(){
+  const isNew=!gf.id;
+  openModal('<div class="stitle">'+(isNew?'Novo grupo':'Editar grupo')+'</div><div class="sdesc">Um grupo guarda pastas e trilhas fora da tela inicial.</div>'+
+    '<div class="field"><label class="label">Nome</label><input class="input" maxlength="60" placeholder="Ex: Cardiologia" value="'+esc(gf.name)+'" oninput="gf.name=this.value"></div>'+
+    '<div class="field"><label class="label">Ícone</label><div id="gf-emoji">'+emojiGrid(gf.icon,'gfIcon')+'</div></div>'+
+    '<div class="actions">'+(isNew?'':'<button class="btn ghost" onclick="deleteGroup()" aria-label="Excluir grupo">🗑️</button>')+'<button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn purple wide" onclick="saveGroup()">'+(isNew?'Criar grupo':'Salvar')+'</button></div>');
+}
+function openNewGroup(){gf={id:null,name:'',icon:EMOJIS[0]};groupForm()}
+function openEditGroup(){const g=grp(curGroup);if(!g)return;gf={id:g.id,name:g.name,icon:g.icon};groupForm()}
+function gfIcon(e){gf.icon=e;$('gf-emoji').innerHTML=emojiGrid(e,'gfIcon')}
+function saveGroup(){
+  const name=(gf.name||'').trim();if(!name)return toast('Digite um nome.');
+  if(gf.id){
+    const g=grp(gf.id);if(!g)return;
+    g.name=name;g.icon=gf.icon;save();closeModal();renderGroup();
+  }else{
+    const g={id:uid(),name:name,icon:gf.icon,items:[]};
+    S.groups.push(g);save();closeModal();curGroup=g.id;go('s-group');
+  }
+}
+function deleteGroup(){
+  const g=grp(gf&&gf.id);if(!g)return;
+  confirmBox('Excluir grupo?','As pastas e trilhas dele voltam para a tela inicial. Nada é apagado.','Excluir',()=>{
+    S.groups=S.groups.filter(x=>x.id!==g.id);save();curGroup=null;nav=['s-home'];go('s-groups',{replace:true});
+  });
+}
+function renderGroup(){
+  const g=grp(curGroup);
+  if(!g){go('s-groups',{replace:true});return}
+  const ts=g.items.filter(i=>i.kind==='trail').map(i=>trail(i.id)).filter(Boolean);
+  const fs=g.items.filter(i=>i.kind==='folder').map(i=>fol(i.id)).filter(Boolean);
+  const out=(kind,id)=>'<button class="icon-btn" onclick="ungroup(\''+kind+'\',\''+id+'\')" aria-label="Tirar do grupo">↩️</button>';
+  const rowT=t=>{
+    const n=t.steps.length,d=t.steps.filter(s=>s.done).length;
+    return '<div class="row"><div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;cursor:pointer" onclick="openTrail(\''+t.id+'\')"><div class="ico">'+t.icon+'</div><div class="info"><div class="nm">'+esc(t.name)+'</div><div class="ds">'+d+' de '+n+' etapa'+(n!==1?'s':'')+' dominada'+(d!==1?'s':'')+'</div></div></div>'+out('trail',t.id)+'</div>';
+  };
+  const rowF=f=>{
+    const d=f.cards.filter(isDue).length;
+    return '<div class="row"><div style="display:flex;align-items:center;gap:14px;flex:1;min-width:0;cursor:pointer" onclick="openFolder(\''+f.id+'\')"><div class="ico">'+f.icon+'</div><div class="info"><div class="nm">'+esc(f.name)+(d?'<span class="pill rose">'+d+' atrasado'+(d>1?'s':'')+'</span>':'')+'</div><div class="ds">'+plural(f.cards.length,'card','cards')+'</div></div></div>'+out('folder',f.id)+'</div>';
+  };
+  const empty=!ts.length&&!fs.length;
+  $('s-group').innerHTML=
+    '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">'+g.icon+' '+esc(g.name)+'</div><button class="icon-btn" onclick="openEditGroup()" aria-label="Opções do grupo">⋯</button></div>'+
+    '<div class="body">'+
+    (ts.length?'<div class="note" style="padding-bottom:6px">TRILHAS</div>'+ts.map(rowT).join(''):'')+
+    (fs.length?'<div class="note" style="padding-bottom:6px">PASTAS</div>'+fs.map(rowF).join(''):'')+
+    (empty?'<div class="empty"><span class="em">🗂️</span><div class="et">Grupo vazio</div>Toque em <b>Guardar aqui</b> para colocar pastas e trilhas.</div>':'')+
+    '</div>';
+  dock('<button class="btn" onclick="openStore()">＋ Guardar aqui</button>');
+}
+function ungroup(kind,id){
+  const g=grp(curGroup);if(!g)return;
+  g.items=g.items.filter(i=>!(i.kind===kind&&i.id===id));
+  save();renderGroup();toast('Voltou para a tela inicial.');
+}
+function openStore(){
+  const g=grp(curGroup);if(!g)return;
+  const ts=S.trails.filter(t=>!groupOf('trail',t.id));
+  const fs=S.folders.filter(f=>!trailOf(f.id)&&!groupOf('folder',f.id));
+  const row=(kind,id,ico,name,ds)=>'<button class="row" onclick="storeAdd(\''+kind+'\',\''+id+'\')"><div class="ico">'+ico+'</div><div class="info"><div class="nm">'+esc(name)+'</div><div class="ds">'+ds+'</div></div></button>';
+  openModal('<div class="stitle">Guardar em “'+esc(g.name)+'”</div><div class="sdesc">Eles saem da tela inicial e ficam guardados aqui.</div>'+
+    (ts.length?'<label class="label">Trilhas</label>'+ts.map(t=>row('trail',t.id,t.icon,t.name,plural(t.steps.length,'etapa','etapas'))).join(''):'')+
+    (fs.length?'<label class="label" style="margin-top:6px">Pastas</label>'+fs.map(f=>row('folder',f.id,f.icon,f.name,plural(f.cards.length,'card','cards'))).join(''):'')+
+    (!ts.length&&!fs.length?'<div class="note">Não há nada solto na tela inicial para guardar.</div>':'')+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>');
+}
+function storeAdd(kind,id){
+  const g=grp(curGroup);if(!g)return;
+  if(groupOf(kind,id))return;
+  g.items.push({kind:kind,id:id});save();renderGroup();openStore();
+}
+
+
+</script>
+<script>
+/* ═══════════ ESTUDO ═══════════ */
+/* Dois modos, como no app atual:
+   📖 Estudar = navegar livre, sem nota (não mexe em SM-2 nem no progresso da trilha)
+   🎯 Revisão = vira, avalia e agenda */
+function openModes(kind){
+  if(kind==='folder'){const f=fol(curFolder);if(isLocked(f.id)&&S.settings.lockMode==='hard')return toast('🔒 Etapa trancada.')}
+  openModal('<div class="stitle">Como quer estudar?</div><div class="sdesc">Escolha o modo de estudo para esta sessão</div><div class="paths">'+
+    '<button class="path" onclick="pickMode(\'browse\',\''+kind+'\')"><div class="pi">📖</div><div><div class="pt">Modo Estudar</div><div class="pd">Navegue pelos cards com ‹ ›. Vire para ver a resposta no seu ritmo, sem julgamento.</div></div></button>'+
+    '<button class="path" onclick="pickMode(\'review\',\''+kind+'\')"><div class="pi">🎯</div><div><div class="pt">Modo Revisão</div><div class="pd">Vire o card, avalie se acertou ou errou e o app agenda a próxima revisão.</div></div></button></div>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>');
+}
+function modeTitle(kind){return kind==='folder'?fol(curFolder).name:trail(curTrail).name}
+function unlockedSteps(t){return t.steps.map((_,i)=>i).filter(i=>stepState(t,i)!=='locked')}
+function stepCards(t,idxs){return idxs.reduce((a,i)=>{const f=fol(t.steps[i].folderId);return f?a.concat(f.cards):a},[])}
+function browseCards(kind){
+  if(kind==='folder')return fol(curFolder).cards.slice();
+  const t=trail(curTrail);
+  let idxs=t.steps.map((_,i)=>i).filter(i=>{const s=stepState(t,i);return s==='current'||s==='open'});
+  if(!idxs.length)idxs=unlockedSteps(t);
+  return stepCards(t,idxs);
+}
+function freeCards(kind){return kind==='folder'?fol(curFolder).cards.slice():stepCards(trail(curTrail),unlockedSteps(trail(curTrail)))}
+function pickMode(mode,kind){
+  closeModal();
+  if(mode==='browse')return startBrowse(shuffleFor(browseCards(kind),S.settings.shuffleBrowse,kind==='trail'),modeTitle(kind));
+  const srs=kind==='folder'?useSRS(fol(curFolder)):(spacedOn()&&trailComplete(trail(curTrail)));
+  const q=kind==='folder'?folderQueue(fol(curFolder)):trailQueue(trail(curTrail));
+  if(!q.length)return emptyDue(kind,!srs);
+  if(!srs)return startStudy(q,modeTitle(kind),'learn');
+  startLimited(q,modeTitle(kind),kind);
+}
+function startLimited(raw,title,kind){
+  const r=limitedQueue(raw);
+  if(!r.queue.length)return limitReached(r.cut,title,kind);
+  if(r.cut)toast('Meta diária: '+r.cut+' card'+(r.cut>1?'s':'')+' ficam para amanhã.');
+  startStudy(r.queue,title);
+}
+function limitReached(cut,title,kind){
+  const L=S.settings.limit;
+  pendingFree={cards:kind?freeCards(kind):dueAll(),title:title};
+  openModal('<div class="stitle">⏸️ Meta diária atingida</div><div class="sdesc">Você já revisou '+dailyCount()+' de '+L.perDay+' cards hoje. Os outros '+cut+' ficam para amanhã.</div>'+
+    '<button class="path" onclick="closeModal();startStudy(pendingFree.cards,pendingFree.title,\'free\')"><div class="pi">🔁</div><div><div class="pt">Estudar mesmo assim</div><div class="pd">Sessão livre, sem mexer nas datas de revisão nem no progresso.</div></div></button>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal();go(\'s-settings\')">⚙️ Mudar limite</button><button class="btn ghost" onclick="closeModal()">Fechar</button></div>');
+}
+let pendingFree=null;
+function emptyDue(kind,learning){
+  const cards=freeCards(kind);
+  if(!cards.length)return toast('Nenhum card aqui ainda.');
+  pendingFree={cards:cards,title:modeTitle(kind)};
+  openModal('<div class="stitle">🎉 Tudo em dia!</div><div class="sdesc">'+(learning?'Todos os cards daqui já estão dominados (2 acertos seguidos). Se quiser repassar, estude mesmo assim, sem alterar o progresso.':'Nenhum card vencido ou novo aqui agora. Volte mais tarde, ou estude mesmo assim sem afetar o agendamento.')+'</div>'+
+    '<button class="path" onclick="closeModal();startStudy(pendingFree.cards,pendingFree.title,\'free\')"><div class="pi">🔁</div><div><div class="pt">Estudar mesmo assim</div><div class="pd">Sessão livre com todos os cards, sem mexer nas datas de revisão nem no progresso.</div></div></button>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>');
+}
+function startStudy(queue,title,mode){
+  if(!queue.length)return toast('🎉 Nada para estudar agora.');
+  if(mode===true)mode='free';
+  mode=mode||'srs';
+  queue=shuffleFor(queue,S.settings.shuffleReview,cur==='s-trail');
+  sess={queue:queue.slice(),i:0,flipped:false,title:title,free:mode==='free',learn:mode==='learn',mastered:0,total:queue.length,res:{0:0,1:0,2:0,3:0},trailId:cur==='s-trail'?curTrail:null};
+  go('s-study');
+}
+
+</script>
+<script>
+function startBrowse(cards,title){
+  if(!cards.length)return toast('Nenhum card aqui ainda.');
+  br={cards:cards,i:0,flipped:false,title:title};
+  go('s-browse');
+}
+function brFlip(){br.flipped=!br.flipped;renderBrowse()}
+function brNav(d){const n=br.i+d;if(n<0||n>=br.cards.length)return;br.i=n;br.flipped=false;renderBrowse()}
+function renderBrowse(){
+  dock('');
+  if(!br){go('s-home',{replace:true});return}
+  const c=br.cards[br.i],last=br.cards.length-1;
+  $('s-browse').innerHTML=
+    '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Sair">←</button><div class="title" style="font-size:1rem">📖 '+esc(br.title)+'</div><span class="chip">'+(br.i+1)+' / '+br.cards.length+'</span></div>'+
+    '<div class="sbar"><div style="width:'+(last?br.i/last*100:100)+'%"></div></div>'+
+    '<div class="face flipcard '+(br.flipped?'back':'')+(c.occ?' noanim':'')+'" onclick="brFlip()">'+
+      (br.flipped?aFace(c):qFace(c))+
+      (hintsOn()?'<div class="tap">Toque no card para virar</div>':'')+'</div>'+
+    '<div class="nav2"><button onclick="brNav(-1)" '+(br.i===0?'disabled':'')+'>‹ Anterior</button><button onclick="brNav(1)" '+(br.i===last?'disabled':'')+'>Próximo ›</button></div>'+
+    '<div class="hint">Modo livre: não altera revisões nem o progresso da trilha.</div>';
+}
+
+</script>
+<script>
+function flip(){sess.flipped=true;renderStudy()}
+/* Fácil = card dominado de imediato (como 2 acertos seguidos); Bom continua somando 1 por vez.
+   O agendamento da revisão espaçada (SM-2) não muda. Desfazer volta o card e o estado de antes. */
+let easyU=null;
+function easySnap(c){
+  return{id:c.id,i:sess.i,streak:c.streak||0,srs:c.srs?JSON.stringify(c.srs):null,done:S.trails.map(t=>t.steps.map(s=>!!s.done)),
+    daily:S.daily?S.daily.count:null,mastered:sess.mastered||0,msgs0:(sess.msgs||[]).length};
+}
+function easyUndo(){
+  const u=easyU;easyU=null;
+  if(!u||!sess||sess.i!==u.i+1)return toast('Já avançou: não dá mais para desfazer.');
+  let c=null;S.folders.forEach(f=>f.cards.forEach(x=>{if(x.id===u.id)c=x}));if(!c)return;
+  c.streak=u.streak;c.srs=u.srs?JSON.parse(u.srs):null;
+  S.trails.forEach((t,i)=>t.steps.forEach((s,j)=>{if(u.done[i]&&u.done[i][j]!==undefined)s.done=u.done[i][j]}));
+  if(u.daily!==null&&S.daily)S.daily.count=u.daily;
+  sess.res[3]=Math.max(0,sess.res[3]-1);sess.mastered=u.mastered;if(sess.msgs)sess.msgs.length=Math.min(sess.msgs.length,u.msgs0);
+  sess.i=u.i;sess.flipped=false;sess.fl=null;save();toast('↩️ Desfeito. Avalie o card de novo.');renderStudy();
+}
+function judge(g){
+  const c=sess.queue[sess.i];easyU=null;let snap=null,msgs=[];
+  if(!sess.free){
+    if(g===3&&(c.streak||0)<2)snap=easySnap(c);
+    if(!sess.learn){bumpDaily(c);applySM2(c,g)}          /* revisão espaçada agenda; aprendizado não */
+    c.streak=g===3?Math.max((c.streak||0)+1,2):(g>=2?(c.streak||0)+1:0);   /* Bom soma 1; Fácil domina na hora; Difícil e Errei zeram */
+  }
+  sess.res[g]++;
+  if(sess.learn){if(c.streak>=2)sess.mastered++;else sess.queue.push(c)}   /* volta até acertar 2 seguidas */
+  if(!sess.free){
+    msgs=refreshAll();save();
+    if(msgs.length){
+      sess.msgs=(sess.msgs||[]).concat(msgs);
+      if(!sess.learn)toast(msgs.join('  ·  '));   /* no aprendizado o aviso espera a parte terminar */
+    }
+  }
+  sess.i++;sess.flipped=false;sess.fl=null;
+  if(sess.learn&&sess.i>=sess.queue.length&&sess.msgs&&sess.msgs.length)toast(sess.msgs.join('  ·  '));
+  if(snap){
+    const final=msgs.some(m=>m.indexOf('🏁')===0);                 /* trilha concluída agenda todos os cards: não dá para desfazer */
+    const extra=(!sess.learn&&msgs.length)?'  ·  '+msgs.join('  ·  '):'';
+    if(final)toast('⚡ Dominado'+extra);else{easyU=snap;toast('⚡ Dominado'+extra,{label:'Desfazer',fn:easyUndo})}
+  }
+  renderStudy();
+}
+function face(label,text,img,aud,cls){
+  return '<div class="fl">'+label+'</div><div class="ft '+(cls||'')+'">'+esc(text)+'</div>'+(img?'<img src="'+img+'" alt="">':'')+(aud?'<audio controls onclick="event.stopPropagation()" src="'+aud+'"></audio>':'');
+}
+function renderStudy(){
+  dock('');
+  if(!sess){go('s-home',{replace:true});return}
+  const el=$('s-study');
+  if(sess.i>=sess.queue.length){
+    const t=sess.trailId?trail(sess.trailId):null;
+    const prog=t?'<div class="body">'+t.steps.map((st,i)=>{const f=fol(st.folderId);if(!f)return '';const s=stepState(t,i);return '<div class="step '+s+'" style="padding:10px 14px"><div class="step-ico">'+({done:'✅',current:'🟢',open:'🟢',locked:'🔒'}[s])+'</div><div class="step-info"><div class="step-name">'+esc(f.name)+'</div><div class="step-sub">'+pctOf(f)+'% dominado</div></div></div>'}).join('')+'</div>':'';
+    el.innerHTML='<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">Sessão concluída</div></div>'+
+      '<div class="sum"><div><b style="color:var(--rose)">'+sess.res[0]+'</b><span>Errei</span></div><div><b style="color:var(--gold)">'+sess.res[1]+'</b><span>Difícil</span></div><div><b style="color:var(--teal)">'+sess.res[2]+'</b><span>Bom</span></div><div><b style="color:var(--green)">'+sess.res[3]+'</b><span>Fácil</span></div></div>'+(sess.msgs&&sess.msgs.length?'<div class="lockbar" style="border-color:rgba(62,207,142,.5);background:rgba(62,207,142,.08)">'+sess.msgs.map(esc).join('<br>')+'</div>':'')+prog+
+      '<div class="body"><button class="btn full" onclick="back()">Voltar</button></div>';
+    return;
+  }
+  const c=sess.queue[sess.i],k=Math.min(2,c.streak||0),pv=previewSM2(c);
+  const f=S.folders.find(x=>x.cards.some(y=>y.id===c.id));
+  const sm=x=>(sess.free||sess.learn)?'':'<small>'+fmtDays(x)+'</small>';
+  el.innerHTML=
+    '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Sair do estudo">←</button><div class="title" style="font-size:1rem">'+esc(sess.title)+'</div><span class="chip">'+(sess.learn?sess.mastered+' / '+sess.total+' dominados':(sess.i+1)+' / '+sess.queue.length)+'</span></div>'+
+    '<div class="sbar"><div style="width:'+((sess.learn?sess.mastered/sess.total:sess.i/sess.queue.length)*100)+'%"></div></div>'+
+    '<div class="chips" style="padding:12px 20px 0"><span class="chip">'+(f?f.icon+' '+esc(f.name):'')+'</span><span class="chip" title="Acertos seguidos para dominar">'+'●'.repeat(k)+'○'.repeat(2-k)+' '+(k>=2?'dominado':'dominar: 2 seguidos')+'</span></div>'+
+    '<div class="face">'+(c.occ?(occTyped(c)?occTypeFace(c):occFace(c,sess.flipped)):c.fill?fillFace(c):face('Pergunta',c.q,c.imgQ,c.audQ)+(sess.flipped?'<hr>'+face('Resposta',c.a,c.imgA,c.audA,'ans'):''))+'</div>'+
+    (sess.flipped?
+      '<div class="grades"><button class="g0" onclick="judge(0)">Errei'+sm(pv[0])+'</button><button class="g1" onclick="judge(1)">Difícil'+sm(pv[1])+'</button><button class="g2" onclick="judge(2)">Bom'+sm(pv[2])+'</button><button class="g3" onclick="judge(3)">Fácil'+sm(pv[3])+'</button></div>'+(sess.free?'<div class="hint">Sessão livre: não altera as datas de revisão nem o progresso.</div>':(hintsOn()?'<div class="hint">'+(sess.learn?'Aprendizado: o card volta até você acertar 2 vezes seguidas (Bom ou Fácil). Sem espera agora.':'Só Bom e Fácil somam para dominar o card. Difícil e Errei zeram a sequência.')+'</div>':''))
+      :(isTyped(c)?fillActions():'<div class="body"><button class="btn full" onclick="flip()">Mostrar resposta</button></div>'));
+  fillAfterRender(c,el);
+}
+
+
+</script>
+<script>
+/* ═══════════ TAMANHO DA INTERFACE (fica só nas Configurações) ═══════════
+   Mesmos 5 níveis do app original. Padrão: 110% no celular, 100% no computador. */
+const ZOOM_LEVELS=[{label:'A−−',pct:.8},{label:'A−',pct:.9},{label:'A',pct:1},{label:'A+',pct:1.1},{label:'A++',pct:1.25}];
+const isDesktopDev=!(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))&&window.innerWidth>=768;
+let zoomIdx=(()=>{
+  try{const s=localStorage.getItem('fm_zoom2');if(s!==null){const i=ZOOM_LEVELS.findIndex(z=>z.pct===parseFloat(s));if(i>=0)return i}}catch(e){}
+  return isDesktopDev?2:3;
+})();
+function applyZoom(){
+  const pct=ZOOM_LEVELS[zoomIdx].pct;
+  document.documentElement.style.setProperty('--z',pct);
+  try{localStorage.setItem('fm_zoom2',String(pct))}catch(e){}
+}
+function setZoom(i){zoomIdx=i;applyZoom();renderSettings();toast('Tamanho: '+Math.round(ZOOM_LEVELS[i].pct*100)+'%')}
+function zoomBox(){
+  return '<div class="card-box"><h3>𝐀 Tamanho da interface</h3><p>Aumenta ou diminui textos e botões neste aparelho. Padrão: 110% no celular e 100% no computador.</p><div class="seg zseg">'+
+    ZOOM_LEVELS.map((z,i)=>'<button class="'+(i===zoomIdx?'on':'')+'" onclick="setZoom('+i+')">'+z.label+'<br><span style="font-weight:400;font-size:.7rem;color:var(--muted)">'+Math.round(z.pct*100)+'%</span></button>').join('')+'</div></div>';
+}
+
+/* ═══════════ CONFIGURAÇÕES ═══════════ */
+function setLock(m){S.settings.lockMode=m;save();renderSettings()}
+function setLimitMode(m){S.settings.limit.mode=m;save();renderSettings()}
+function setLimitN(n){S.settings.limit.perDay=n;save();renderSettings()}
+function setPct(v){S.settings.unlockPct=+v;$('pct-val').textContent=v+'%';save()}
+function pctDone(){const m=refreshAll();save();if(m.length)toast(m.join('  ·  '))}
+
+</script>
+<script>
+/* ═══ BACKUP, COMPARTILHAR E IMPORTAR ═══
+   Formato próprio (v2), com ids e trilhas. Mídias vão embutidas (base64), então o arquivo é autocontido.
+   Pasta/trilha: por padrão sem o seu progresso (bom para compartilhar); com "Incluir progresso", vira backup fiel. */
+let bk={what:'all',id:null,progress:false};
+const slug=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9\-]/g,'').slice(0,40)||'item';
+function bkOptions(){
+  if(bk.what==='trail')return S.trails.map(t=>({id:t.id,label:t.icon+' '+t.name+' ('+t.steps.length+' etapa'+(t.steps.length!==1?'s':'')+')'}));
+  if(bk.what==='folder')return S.folders.map(f=>{const t=trailOf(f.id);return {id:f.id,label:f.icon+' '+f.name+(t?' · '+t.name:'')}});
+  return [];
+}
+function bkSet(w){bk.what=w;const o=bkOptions();bk.id=o.length?o[0].id:null;renderSettings()}
+function bkProgress(v){bk.progress=v;renderSettings()}
+function backupBox(){
+  const o=bkOptions();
+  if(bk.what!=='all'&&!o.some(x=>x.id===bk.id))bk.id=o.length?o[0].id:null;
+  const sel=bk.what==='all'?'<p style="margin:12px 0 0">Inclui pastas, trilhas, progresso e configurações (menos o tamanho da tela).</p>':
+    (o.length?'<select class="input" style="margin-top:12px" onchange="bk.id=this.value" aria-label="Escolher item">'+o.map(x=>'<option value="'+x.id+'"'+(x.id===bk.id?' selected':'')+'>'+esc(x.label)+'</option>').join('')+'</select>'+
+      '<label class="label" style="margin-top:14px">Incluir meu progresso</label><div class="seg"><button class="'+(!bk.progress?'on':'')+'" onclick="bkProgress(false)">Não<br><span style="font-weight:400;font-size:.7rem;color:var(--muted)">para compartilhar</span></button><button class="'+(bk.progress?'on':'')+'" onclick="bkProgress(true)">Sim<br><span style="font-weight:400;font-size:.7rem;color:var(--muted)">backup fiel</span></button></div>':
+      '<p style="margin:12px 0 0">'+(bk.what==='trail'?'Você ainda não tem trilhas.':'Você ainda não tem pastas.')+'</p>');
+  return '<div class="card-box"><h3>💾 Backup e compartilhamento</h3><p>Baixe um arquivo ou compartilhe com alguém. Para restaurar ou receber, use Importar.</p>'+
+    '<label class="label">O que exportar</label><div class="seg"><button class="'+(bk.what==='all'?'on':'')+'" onclick="bkSet(\'all\')">Tudo</button><button class="'+(bk.what==='trail'?'on':'')+'" onclick="bkSet(\'trail\')">Uma trilha</button><button class="'+(bk.what==='folder'?'on':'')+'" onclick="bkSet(\'folder\')">Uma pasta</button></div>'+sel+
+    '<div class="addrow" style="margin-top:16px"><button class="btn" onclick="exportNow(false)">⬇️ Baixar</button><button class="btn ghost" onclick="exportNow(true)">📤 Compartilhar</button></div>'+
+    '<button class="btn ghost full" style="margin-top:8px" onclick="importPick()">📥 Importar arquivo</button></div>';
+}
+function cleanCard(c,prog){
+  return {id:uid(),q:String(c.q==null?'':c.q),a:String(c.a==null?'':c.a),imgQ:null,imgA:null,audQ:null,audA:null,_m:!!(c.imgQ||c.imgA||c.audQ||c.audA),occ:c.occ?{drop:1}:null,fill:validFill(c.fill),srs:prog&&c.srs?c.srs:null,streak:prog?(+c.streak||0):0,noReview:prog&&c.noReview?true:undefined};
+}
+function buildExport(){
+  const when=new Date().toISOString(),base={format:'flashmind-backup',version:2,exportedAt:when};
+  if(bk.what==='all')return {label:'Backup completo',name:'flashmind-backup-'+when.slice(0,10)+'.json',data:Object.assign(base,{type:'all',progress:true,folders:S.folders,trails:S.trails,groups:S.groups,settings:S.settings})};
+  const prog=bk.progress;
+  const strip=f=>({id:f.id,name:f.name,icon:f.icon,cards:f.cards.map(c=>prog?c:Object.assign({},c,{srs:null,streak:0}))});
+  if(bk.what==='folder'){
+    const f=fol(bk.id);if(!f)return null;
+    return {label:'Pasta “'+f.name+'”',name:'flashmind-pasta-'+slug(f.name)+'.json',data:Object.assign(base,{type:'folder',progress:prog,folders:[strip(f)],trails:[]})};
+  }
+  const t=trail(bk.id);if(!t)return null;
+  const fs=t.steps.map(s=>fol(s.folderId)).filter(Boolean);
+  return {label:'Trilha “'+t.name+'”',name:'flashmind-trilha-'+slug(t.name)+'.json',data:Object.assign(base,{type:'trail',progress:prog,folders:fs.map(strip),trails:[{name:t.name,icon:t.icon,steps:t.steps.filter(s=>fol(s.folderId)).map(s=>({folderId:s.folderId,done:prog&&!!s.done}))}]})};
+}
+const hasNative=()=>typeof NATIVE!=='undefined'&&!!NATIVE&&typeof NATIVE.writeText==='function';
+function saveJson(json,name){
+  try{
+    if(hasNative()&&NATIVE.writeText('exports/'+name,json)){toast('📁 Salvo em Flashcards/exports/'+name);return true}
+  }catch(e){}
+  try{
+    const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);return true;
+  }catch(e){toast('❌ Não foi possível gerar o arquivo.');return false}
+}
+async function shareJson(json,name){
+  try{
+    if(hasNative()&&typeof NATIVE.shareFile==='function'&&NATIVE.writeText('exports/'+name,json)){NATIVE.shareFile('exports/'+name,'application/json');return true}
+  }catch(e){}
+  try{
+    const file=new File([json],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'FlashMind',text:'FlashMind: '+name+'\nPara importar, abra '+siteUrl()+' → Configurações → Importar arquivo.'});return true}
+  }catch(e){if(e&&e.name==='AbortError')return true}
+  return false;
+}
+async function exportNow(share){
+  const ex=buildExport();
+  if(!ex)return toast(bk.what==='trail'?'Você ainda não tem trilhas.':'Você ainda não tem pastas.');
+  const json=JSON.stringify(ex.data);
+  if(share){
+    if(await shareJson(json,ex.name))return;
+    if(saveJson(json,ex.name))toast('Compartilhar não está disponível aqui. Baixei o arquivo para você enviar.');
+    return;
+  }
+  if(saveJson(json,ex.name)&&!hasNative())toast('✅ '+ex.label+' exportado.');
+}
+
+const siteUrl=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+/* Tela de compartilhar/salvar dentro da pasta ou da trilha */
+function shareDlg(kind,id){
+  if(!id)return;
+  bk.what=kind;bk.id=id;
+  const it=kind==='trail'?trail(id):fol(id);if(!it)return;
+  const n=kind==='trail'?it.steps.length+' etapa'+(it.steps.length!==1?'s':''):it.cards.length+' card'+(it.cards.length!==1?'s':'');
+  openModal('<div class="stitle">'+(kind==='trail'?'Compartilhar trilha':'Compartilhar pasta')+'</div><div class="sdesc">'+esc(it.icon+' '+it.name)+' · '+n+'</div>'+
+    '<label class="label">Incluir meu progresso</label><div class="seg"><button class="'+(!bk.progress?'on':'')+'" onclick="bk.progress=false;shareDlg(\''+kind+'\',\''+id+'\')">Não<br><span style="font-weight:400;font-size:.7rem;color:var(--muted)">para enviar a alguém</span></button><button class="'+(bk.progress?'on':'')+'" onclick="bk.progress=true;shareDlg(\''+kind+'\',\''+id+'\')">Sim<br><span style="font-weight:400;font-size:.7rem;color:var(--muted)">cópia fiel</span></button></div>'+
+    '<div class="addrow" style="margin-top:16px"><button class="btn" onclick="closeModal();exportNow(true)">📤 Compartilhar</button><button class="btn ghost" onclick="closeModal();exportNow(false)">⬇️ Salvar arquivo</button></div>'+
+    '<p class="sdesc" style="margin:12px 0 0">Compartilhar abre a tela do celular (WhatsApp, e-mail, Drive…). A pessoa recebe um arquivo .json e importa no FlashMind. Imagem, áudio e oclusão não vão junto.</p>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>');
+}
+
+</script>
+<script>
+function importPick(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=()=>{
+    const file=inp.files[0];if(!file)return;
+    const fr=new FileReader();
+    fr.onload=()=>{try{importData(JSON.parse(fr.result))}catch(e){toast('❌ Arquivo inválido ou corrompido.')}};
+    fr.readAsText(file);
+  };
+  inp.click();
+}
+function importData(d){
+  webDropped=0;
+  if(!d||d.format!=='flashmind-backup'||!Array.isArray(d.folders)){
+    const old=d&&(d.type==='folder'&&d.folder||Array.isArray(d.folders)&&d.folders[0]&&d.folders[0].cards&&d.folders[0].cards[0]&&('pergunta' in d.folders[0].cards[0]));
+    return toast(old?'Esse arquivo é do app antigo (formato diferente) e ainda não dá para importar aqui.':'❌ Arquivo não reconhecido.');
+  }
+  if(d.type==='all'){
+    return confirmBox('Substituir tudo?','Este backup tem '+d.folders.length+' pasta(s) e '+(d.trails||[]).length+' trilha(s). Importar vai SUBSTITUIR todos os dados atuais.','Substituir',()=>{
+      S.folders=d.folders.map(f=>fixOcc({id:f.id||uid(),name:String(f.name||'Pasta'),icon:f.icon||'📚',noReview:f.noReview?true:undefined,cards:(f.cards||[]).map(c=>Object.assign(cleanCard(c,true),{id:c.id||uid()}))}));
+      const ids=new Set(S.folders.map(f=>f.id));
+      S.trails=(d.trails||[]).map(t=>({id:t.id||uid(),name:String(t.name||'Trilha'),icon:t.icon||'🧭',noReview:t.noReview?true:undefined,steps:(t.steps||[]).filter(s=>ids.has(s.folderId)).map(s=>({folderId:s.folderId,done:!!s.done}))}));
+      S.groups=(d.groups||[]).map(g=>({id:g.id||uid(),name:String(g.name||'Grupo'),icon:g.icon||'🗂️',items:(g.items||[]).map(i=>({kind:i.kind,id:i.id}))}));cleanGroups();
+      S.settings=Object.assign({lockMode:'soft',unlockPct:80,spaced:true,limit:{mode:'afterTrail',perDay:20}},d.settings||{});
+      S.daily={date:'',count:0};
+      refreshAll();save();nav=[];curFolder=null;curTrail=null;homeTab='folders';go('s-home',{replace:true});toast('✅ Backup restaurado.'+webNote());
+    });
+  }
+  const prog=!!d.progress,map={},have=new Set(S.folders.map(f=>f.name));
+  d.folders.forEach(f=>{
+    const nid=uid();map[f.id]=nid;
+    S.folders.push(fixOcc({id:nid,name:String(f.name||'Pasta'),icon:f.icon||'📚',cards:(f.cards||[]).map(c=>cleanCard(c,prog))}));
+  });
+  const tr=(d.trails||[])[0];
+  if(d.type==='trail'&&tr){
+    const nm=have.has(tr.name)||S.trails.some(t=>t.name===tr.name)?tr.name+' (importada)':tr.name;
+    S.trails.push({id:uid(),name:String(nm),icon:tr.icon||'🧭',steps:(tr.steps||[]).filter(s=>map[s.folderId]).map(s=>({folderId:map[s.folderId],done:prog&&!!s.done}))});
+    refreshAll();save();renderSettings();toast('✅ Trilha “'+tr.name+'” importada.'+webNote());
+  }else{
+    refreshAll();save();renderSettings();toast('✅ '+d.folders.length+' pasta'+(d.folders.length!==1?'s':'')+' importada'+(d.folders.length!==1?'s':'')+'.'+webNote());
+  }
+}
+
+function webNote(){return webDropped?' '+webDropped+' card'+(webDropped!==1?'s':'')+' de imagem/áudio/oclusão '+(webDropped!==1?'foram ignorados':'foi ignorado')+' (só no app).':''}
+
+</script>
+<script>
+function setSpaced(v){S.settings.spaced=v;save();renderSettings();toast(v?'🔁 Revisão espaçada reativada. Tudo voltou como estava.':'⏸️ Revisão espaçada desativada. Seus dados ficam guardados.')}
+const hintsOn=()=>S.settings.hints!==false;
+function shuffleArr(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const x=a[i];a[i]=a[j];a[j]=x}return a}
+/* Embaralha só dentro de cada pasta (módulo), mantendo a ordem dos módulos. */
+function shuffleInFolders(cards){
+  const ids=[],by={};
+  cards.forEach(c=>{const f=folderOf(c),k=f?f.id:'';if(!by[k]){by[k]=[];ids.push(k)}by[k].push(c)});
+  return ids.reduce((a,k)=>a.concat(shuffleArr(by[k])),[]);
+}
+function shuffleFor(cards,on,inTrail){
+  if(!on)return cards;
+  if(inTrail)return S.settings.shuffleTrail?shuffleInFolders(cards):cards;
+  return shuffleArr(cards);
+}
+function setOpt(k,v){S.settings[k]=v;save();renderSettings()}
+function optRow(k,label,desc){
+  const on=!!S.settings[k];
+  return '<div style="margin-top:12px"><div style="font-weight:600;font-size:.88rem">'+label+'</div><p style="margin:2px 0 6px">'+desc+'</p>'+
+    '<div class="seg"><button class="'+(on?'on':'')+'" onclick="setOpt(\''+k+'\',true)">Ativado</button><button class="'+(on?'':'on')+'" onclick="setOpt(\''+k+'\',false)">Desativado</button></div></div>';
+}
+function hintsBox(){
+  return '<div class="card-box"><h3>💬 Legendas e dicas</h3><p>Textos de ajuda, como “Toque no card para virar” e a explicação sob os botões de avaliação. Os avisos de sessão livre não são afetados.</p>'+
+    '<div class="seg"><button class="'+(hintsOn()?'on':'')+'" onclick="setOpt(\'hints\',true)">Mostrar</button><button class="'+(hintsOn()?'':'on')+'" onclick="setOpt(\'hints\',false)">Ocultar</button></div></div>';
+}
+function shuffleBox(){
+  return '<div class="card-box"><h3>🔀 Embaralhar cards</h3><p>Muda só a ordem em que os cards aparecem. Agendamento e progresso continuam iguais.</p>'+
+    optRow('shuffleBrowse','📖 Modo Estudar','Os cards aparecem em ordem aleatória ao navegar com ‹ ›.')+
+    optRow('shuffleReview','🎯 Modo Revisão','A fila da sessão é embaralhada ao começar. A meta diária continua valendo antes disso.')+
+    optRow('shuffleTrail','🧭 Em trilhas','Vale para os dois modos acima. Embaralha só dentro de cada módulo (pasta); a ordem dos módulos não muda. Desativado, a trilha segue a ordem original.')+
+    '</div>';
+}
+function spacedBox(){
+  const on=spacedOn();
+  return '<div class="card-box"><h3>🔁 Revisão espaçada</h3><p>'+(on?'Ativada. Durante a trilha você aprende cada etapa sem esperas (2 acertos seguidos). Só depois de concluir a trilha inteira os cards entram na revisão espaçada, com a 1ª revisão 8h depois.':'Desativada. Nada fica atrasado e nenhum card é cobrado. Seus agendamentos e seu progresso ficam guardados e voltam ao normal quando você reativar.')+'</p>'+
+    '<div class="seg"><button class="'+(on?'on':'')+'" onclick="setSpaced(true)">Ativada</button><button class="'+(on?'':'on')+'" onclick="setSpaced(false)">Desativada</button></div></div>';
+}
+function limitBox(L){
+  const hints={off:'Sem limite. Você revisa quantas vezes quiser.',afterTrail:'Enquanto a trilha está em andamento não há limite: você pode refazer as etapas quando quiser. Depois de dominar todas as etapas, passa a valer o limite diário.',always:'O limite vale para todas as revisões, inclusive durante a trilha.'};
+  return '<div class="card-box"><h3>📅 Limite diário de revisão</h3><p>'+hints[L.mode]+'</p>'+
+    '<div class="seg"><button class="'+(L.mode==='off'?'on':'')+'" onclick="setLimitMode(\'off\')">Desligado</button><button class="'+(L.mode==='afterTrail'?'on':'')+'" onclick="setLimitMode(\'afterTrail\')">Só após concluir a trilha</button><button class="'+(L.mode==='always'?'on':'')+'" onclick="setLimitMode(\'always\')">Sempre</button></div>'+
+    (L.mode==='off'?'':'<div class="cnts">'+[10,20,30,50].map(n=>'<button class="'+(n===L.perDay?'on':'')+'" onclick="setLimitN('+n+')">'+n+'</button>').join('')+'</div><p style="margin:0">Cards por dia. Hoje: <b>'+dailyCount()+'</b> de '+L.perDay+' revisados.</p>')+
+    '</div>';
+}
+function renderSettings(){
+  dock('');
+  const s=S.settings;
+  $('s-settings').innerHTML=
+    '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">Configurações</div></div><div class="body" style="padding-top:12px">'+
+    '<div class="card-box"><h3>🧭 Etapas trancadas</h3><p>O que acontece ao tocar numa etapa que ainda não foi liberada.</p><div class="seg"><button class="'+(s.lockMode==='hard'?'on':'')+'" onclick="setLock(\'hard\')">Bloquear<br>totalmente</button><button class="'+(s.lockMode==='soft'?'on':'')+'" onclick="setLock(\'soft\')">Permitir abrir<br>mesmo assim</button></div></div>'+
+    '<div class="card-box"><h3>🎯 Meta para liberar a próxima etapa</h3><p>Porcentagem de cards dominados. Card dominado = 2 acertos seguidos com Bom ou Fácil.</p><div class="big" id="pct-val">'+s.unlockPct+'%</div><input type="range" min="50" max="100" step="5" value="'+s.unlockPct+'" oninput="setPct(this.value)" onchange="pctDone()" aria-label="Meta de domínio"></div>'+
+    installBox()+spacedBox()+(spacedOn()?limitBox(s.limit):'')+shuffleBox()+hintsBox()+zoomBox()+fillBox()+kbdBox()+altKeysBox()+fillPromptBox()+backupBox()+
+    '</div>';
+}
+
+</script>
+<script>
+/* ═══════════ TECLADO E GESTO NO MODO ESTUDAR ═══════════ */
+document.addEventListener('keydown',e=>{
+  if(cur!=='s-browse'||!br)return;
+  if(e.key==='ArrowRight')brNav(1);
+  else if(e.key==='ArrowLeft')brNav(-1);
+  else if(e.key===' '){e.preventDefault();brFlip()}
+});
+let swipeX=null;
+$('s-browse').addEventListener('touchstart',e=>{swipeX=e.touches[0].clientX},{passive:true});
+$('s-browse').addEventListener('touchend',e=>{
+  if(swipeX===null||!br)return;
+  const dx=e.changedTouches[0].clientX-swipeX;swipeX=null;
+  if(Math.abs(dx)>60)brNav(dx<0?1:-1);
+});
+
+
+</script>
+<script>
+/* ═══════════ PREENCHER (lacunas digitadas) ═══════════
+   Um texto com {{lacunas}} gera um card por lacuna (cada um com progresso próprio).
+   card.fill={set,n,ans,txt}; q/a ficam preenchidos (q com _____) para versões antigas mostrarem como card normal. */
+const FILL_SRC='\\{\\{([^{}]+?)\\}\\}';
+const fillRigor=()=>S.settings.fillRigor||'case';
+const kbdMode=()=>S.settings.kbd||'auto';
+const ACCS=ch=>ch.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const fillKey=(ch,r)=>r==='exact'?ch:r==='accent'?ACCS(ch).toLowerCase():ch.toLowerCase();
+const fillNorm=s=>String(s).replace(/\s+/g,' ').trim();
+function fillDiff(user,ans){
+  const r=fillRigor(),u=[...fillNorm(user)],a=[...fillNorm(ans)],ku=u.map(c=>fillKey(c,r)),ka=a.map(c=>fillKey(c,r)),n=u.length,m=a.length;
+  const D=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=0;i<=n;i++)D[i][0]=i;for(let j=0;j<=m;j++)D[0][j]=j;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(ku[i-1]===ka[j-1]?0:1));
+  const ops=[];let i=n,j=m;
+  while(i>0||j>0){
+    if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+(ku[i-1]===ka[j-1]?0:1)){ops.push(ku[i-1]===ka[j-1]?['eq',u[i-1],a[j-1]]:(fillKey(u[i-1],'accent')===fillKey(a[j-1],'accent')?['acc',u[i-1],a[j-1]]:['sub',u[i-1],a[j-1]]));i--;j--}
+    else if(i>0&&D[i][j]===D[i-1][j]+1){ops.push(['ins',u[i-1],'']);i--}
+    else{ops.push(['del','',a[j-1]]);j--}
+  }
+  ops.reverse();
+  const uh=ops.map(o=>o[0]==='eq'?'<span class="d-ok">'+esc(o[1])+'</span>':o[0]==='acc'?'<span class="d-acc">'+esc(o[1])+'</span>':o[0]==='sub'?'<span class="d-bad">'+esc(o[1])+'</span>':o[0]==='ins'?'<span class="d-ins">'+esc(o[1])+'</span>':'<span class="d-miss">▢</span>').join('');
+  const kh=ops.map(o=>o[0]==='ins'?'':(o[0]==='eq'?esc(o[2]):'<span class="d-fix">'+esc(o[2])+'</span>')).join('');
+  return{dist:D[n][m],len:m,ok:D[n][m]===0,uh,kh};
+}
+function fillSuggest(d,hint,gaveUp){
+  let g;
+  if(gaveUp)g=0;else if(d.ok)g=2;else{const lim=d.len<=4?0:d.len<=8?1:d.len<=14?2:3;g=(d.dist>0&&d.dist<=lim)?1:0}
+  return (hint>0&&g>1)?1:g;
+}
+const fillHint=(ans,lv)=>ans.split(/\s+/).map((w,i)=>[...w].map((ch,k)=>(lv>=2&&i===0&&k===0)?ch:'_').join(' ')).join('   ');
+function flState(){const c=sess.queue[sess.i];if(!sess.fl||sess.fl.cid!==c.id)sess.fl={cid:c.id,val:'',hint:0,res:null,t:0};return sess.fl}
+function fillActions(){
+  const fl=flState();
+  return '<div class="fill-act"><button class="btn ghost" onclick="fillHintBtn()" '+(fl.hint>=2?'disabled':'')+'>💡 Dica'+(fl.hint?' '+fl.hint+'/2':'')+'</button><button class="btn ghost" onclick="fillGiveUp()">Não sei</button><button class="btn wide" onclick="fillCheck()">Conferir ↵</button></div>';
+}
+function fillFocus(){const i=$('fill-in');if(i){i.focus();try{i.setSelectionRange(i.value.length,i.value.length)}catch(e){}}}
+function fillHintBtn(){const fl=flState();fl.hint=Math.min(2,fl.hint+1);renderStudy();fillFocus()}
+function fillInKey(e){
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();fillCheck()}
+  else if(e.key==='Escape'){e.stopPropagation();e.target.blur()}
+}
+function fillAfterRender(c,el){
+  if(!isTyped(c))return;const fl=sess.fl;
+  if(sess.flipped&&fl&&fl.res){
+    const b=el.querySelector('.g'+fl.res.sug);if(b)b.classList.add('sug');
+    const g=el.querySelector('.grades');if(g)g.insertAdjacentHTML('afterend','<div class="hint">Sugestão: <b>'+['Errei','Difícil','Bom','Fácil'][fl.res.sug]+'</b>'+(fl.hint?' (usou dica)':'')+' · Enter aceita · 1 a 4 escolhem</div>');
+  }else if(!sess.flipped){const m=kbdMode();if(m==='always'||(m==='auto'&&kbdSeen))fillFocus()}
+}
+const FF=new Set();
+function fillSentences(parts){
+  const sents=[[]];
+  parts.forEach(p=>{
+    if(p.t==='blank'){sents[sents.length-1].push(p);return}
+    const re=/([.!?…]+["”')\]]*\s+|\n+)/g;let last=0,m;
+    while((m=re.exec(p.s))){sents[sents.length-1].push({t:'text',s:p.s.slice(last,m.index+m[0].length)});sents.push([]);last=m.index+m[0].length}
+    const rest=p.s.slice(last);if(rest)sents[sents.length-1].push({t:'text',s:rest});
+  });
+  return sents.filter(s=>s.length);
+}
+/* textos longos (> 300 caracteres): mostra a frase da lacuna + a anterior + a seguinte, com "Ver texto completo" */
+function fillWindow(c){
+  const {parts}=fillParse(c.fill.txt),n=c.fill.n,total=parts.reduce((x,p)=>x+p.s.length,0);
+  if(total<=300||FF.has(c.id))return{parts,lead:false,trail:false,long:total>300};
+  const sents=fillSentences(parts),k=Math.max(0,sents.findIndex(s=>s.some(p=>p.t==='blank'&&p.n===n))),a=Math.max(0,k-1),b=Math.min(sents.length-1,k+1);
+  return{parts:sents.slice(a,b+1).flat(),lead:a>0,trail:b<sents.length-1,long:true};
+}
+const fillToggleBtn=(c,w)=>w.long?'<button class="linkbtn" onclick="event.stopPropagation();fillToggleFull(\''+c.id+'\')">'+(FF.has(c.id)?'Resumir texto':'Ver texto completo')+'</button>':'';
+function fillToggleFull(id){FF.has(id)?FF.delete(id):FF.add(id);if(cur==='s-study')renderStudy();else if(cur==='s-browse')renderBrowse()}
+function fillExcerpt(c,r=70){
+  const q=c.q,i=q.indexOf('_____');if(i<0||q.length<=2*r+10)return q;
+  let a=Math.max(0,i-r),b=Math.min(q.length,i+5+r);
+  if(a>0){const sp=q.indexOf(' ',a);if(sp>=0&&sp<i)a=sp+1}
+  if(b<q.length){const sp=q.lastIndexOf(' ',b);if(sp>i+5)b=sp}
+  return(a>0?'… ':'')+q.slice(a,b)+(b<q.length?' …':'');
+}
+const fillListQ=c=>'<span class="fx-s">'+esc(fillExcerpt(c))+'</span><span class="fx-f">'+esc(c.q)+'</span>';
+function fillScrollAll(){
+  document.querySelectorAll('.ft.fillf:not([data-sc])').forEach(b=>{
+    b.dataset.sc='1';const t=b.querySelector('.fin,.fb,mark');
+    if(t&&b.scrollHeight>b.clientHeight)b.scrollTop=Math.max(0,t.offsetTop-b.clientHeight/2);
+  });
+}
+const fillMedia=c=>(c.imgQ?'<img src="'+c.imgQ+'" alt="">':'')+(c.audQ?'<audio controls onclick="event.stopPropagation()" src="'+c.audQ+'"></audio>':'');
+function fillQFace(c){
+  const w=fillWindow(c),n=c.fill.n,terms=fillTerms(c);
+  return '<div class="fl">Preencher</div><div class="ft fill fillf">'+(w.lead?'… ':'')+w.parts.map(p=>p.t==='text'?fillMaskHtml(p.s,terms):(p.n===n?'<span class="fb">_____</span>':fillMaskHtml(p.s,terms))).join('')+(w.trail?' …':'')+'</div>'+fillToggleBtn(c,w)+fillMedia(c);
+}
+function fillAnsFace(c){
+  const w=fillWindow(c),n=c.fill.n;
+  return '<div class="fl">Texto completo</div><div class="ft ans fill fillf">'+(w.lead?'… ':'')+w.parts.map(p=>p.t==='text'?esc(p.s):(p.n===n?'<mark>'+esc(p.s)+'</mark>'+(p.alts&&p.alts.length>1?' <small>(ou '+p.alts.slice(1).map(esc).join(' / ')+')</small>':''):esc(p.s))).join('')+(w.trail?' …':'')+'</div>'+fillToggleBtn(c,w)+fillMedia(c);
+}
+function fillFace(c){
+  const fl=flState(),w=fillWindow(c),n=c.fill.n,ans=c.fill.ans,res=fl.res,terms=fillTerms(c);
+  let h='<div class="fl">Preencher</div>'+(c.imgQ?'<img src="'+c.imgQ+'" alt="">':'')+'<div class="ft fill fillf">'+(w.lead?'… ':'');
+  w.parts.forEach(p=>{
+    if(p.t==='text')h+=fillMaskHtml(p.s,terms);
+    else if(p.n!==n)h+='<span class="fc">'+fillMaskHtml(p.s,terms)+'</span>';
+    else if(res)h+='<span class="fb '+(res.d.ok?'ok':'bad')+'">'+esc(res.opt||ans)+'</span>';
+    else h+='<input id="fill-in" class="fin" style="width:'+Math.max(6,Math.min(28,ans.length+3))+'ch" value="'+esc(fl.val)+'" oninput="sess.fl.val=this.value" onkeydown="fillInKey(event)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Preencha a lacuna">';
+  });
+  h+=(w.trail?' …':'')+'</div>'+fillToggleBtn(c,w)+(c.audQ?'<audio controls src="'+c.audQ+'"></audio>':'');
+  if(!res&&fl.hint>0)h+='<div class="fhint">'+esc(fillHint(ans,fl.hint))+'</div>';
+  if(res)h+='<div class="fdiff">'+(res.nosei?'<div class="fl">Resposta correta</div><div class="fk">'+esc(ans)+'</div>'+(res.others.length?'<div class="fleg">Também aceito: '+res.others.map(esc).join(' · ')+'</div>':''):'<div class="fl">Você escreveu</div><div class="fu">'+(res.d.uh||'<span class="d-miss">(vazio)</span>')+'</div><div class="fl">Correto</div><div class="fk">'+res.d.kh+'</div><div class="fleg">verde = certo · vermelho = errado · ▢ faltou · riscado = sobrou · amarelo = acento</div>'+(res.others.length?'<div class="fleg" style="margin-top:6px">Também aceito: '+res.others.map(esc).join(' · ')+'</div>':''))+'</div>';
+  return h;
+}
+
+
+</script>
+<script>
+/* ═══ Preencher 1.2: alternativas {{a|b|c}}, repetições escondidas, prompt com opções ═══ */
+function fillParse(txt){
+  const parts=[],blanks=[],alts=[],re=new RegExp(FILL_SRC,'g');let last=0,m,extra=0;txt=String(txt||'');
+  while((m=re.exec(txt))){
+    if(m.index>last)parts.push({t:'text',s:txt.slice(last,m.index)});
+    let o=m[1].split('|').map(x=>x.trim()).filter(Boolean);o=o.filter((x,i)=>o.indexOf(x)===i);
+    if(o.length>3){extra+=o.length-3;o=o.slice(0,3)}
+    if(o.length){parts.push({t:'blank',s:o[0],alts:o,n:blanks.length});blanks.push(o[0]);alts.push(o)}else parts.push({t:'text',s:''});
+    last=m.index+m[0].length;
+  }
+  if(last<txt.length)parts.push({t:'text',s:txt.slice(last)});
+  return{parts,blanks,alts,extra};
+}
+const fillTerms=c=>(c.fill.alts&&c.fill.alts.length)?c.fill.alts:[c.fill.ans];
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+/* o termo escondido não pode aparecer em outro ponto da frase: as repetições também viram lacuna */
+function fillMaskRaw(str,terms){
+  [...terms].sort((a,b)=>b.length-a.length).forEach(t=>{if(!t||t.length<2)return;str=str.replace(new RegExp('(?<![\\p{L}\\p{N}])'+reEsc(t)+'(?![\\p{L}\\p{N}])','giu'),'\u0001')});
+  return str;
+}
+const fillMaskHtml=(s,terms)=>esc(fillMaskRaw(s,terms)).replace(/\u0001/g,'<span class="fm">_____</span>');
+function fillQ(txt,n){
+  const pr=fillParse(txt),terms=(pr.alts[n]||[]);
+  return pr.parts.map(p=>p.t==='text'?fillMaskRaw(p.s,terms).replace(/\u0001/g,'_____'):(p.n===n?'_____':fillMaskRaw(p.s,terms).replace(/\u0001/g,'_____'))).join('');
+}
+function fillBest(user,opts){let best=null;opts.forEach((o,i)=>{const d=fillDiff(user,o);if(!best||d.dist<best.d.dist)best={d,opt:o,i}});return best}
+function fillSync(f,setId,txt,media,at){
+  const pr=fillParse(txt),bl=pr.blanks;if(!bl.length)return 0;
+  const first=f.cards.findIndex(c=>c.fill&&c.fill.set===setId),pool=f.cards.filter(c=>c.fill&&c.fill.set===setId);
+  const made=bl.map((ans,n)=>{
+    let c=null;const j=pool.findIndex(x=>x.fill.ans===ans);if(j>=0)c=pool.splice(j,1)[0];
+    if(!c)c=mkCard('','');
+    const al=pr.alts[n];
+    c.q=fillQ(txt,n);c.a=al.length>1?ans+' (ou '+al.slice(1).join(' / ')+')':ans;c.fill={set:setId,n,ans,txt};if(al.length>1)c.fill.alts=al;
+    c.imgQ=media.imgQ||null;c.audQ=media.audQ||null;c.imgA=media.imgA||null;c.audA=media.audA||null;
+    return c;
+  });
+  f.cards=f.cards.filter(c=>!(c.fill&&c.fill.set===setId));
+  const pos=first>=0?first:(at>=0?Math.min(at,f.cards.length):f.cards.length);
+  f.cards.splice(pos,0,...made);return made.length;
+}
+function fillCheck(){
+  const fl=flState(),c=sess.queue[sess.i],opts=typedOpts(c),b=fillBest(fl.val,opts);
+  fl.res={d:b.d,opt:b.opt,others:opts.filter(x=>x!==b.opt),sug:fillSuggest(b.d,fl.hint,false),nosei:false};fl.t=Date.now();sess.flipped=true;renderStudy();
+}
+function fillGiveUp(){
+  const fl=flState(),c=sess.queue[sess.i],opts=typedOpts(c);
+  fl.val='';fl.res={d:fillDiff('',opts[0]),opt:opts[0],others:opts.slice(1),sug:0,nosei:true};fl.t=Date.now();sess.flipped=true;renderStudy();
+}
+/* prompt "criar" com opções (estilo, lacunas por frase, tipos de termo, só fontes) e modelo editável */
+
+</script>
+<script>
+const FILL_TPL='Com base no material que eu forneci ({FONTES}), crie exatamente {N} itens de estudo para eu treinar escrevendo o termo que falta.\n\nFORMATO:\n- Um item por linha, cada linha começando com "L: ".\n- Coloque {{ }} em volta da resposta.\n- {ESTILO}\n\nREGRAS:\n- A frase deve descrever exatamente UM único nome, de modo que só ele responda corretamente.\n- Esconda {LACUNAS}. Tipos de termo: {TIPOS}.\n- Escreva o termo exatamente como no material, com 1 a 4 palavras. Nunca esconda palavras comuns.\n- O termo escondido não pode aparecer em outro ponto da mesma frase.\n- Se houver sinônimo ou variante equivalente (mesmo significado), escreva {{principal|sinônimo}}, com até 3 opções. Use só quando forem exatamente equivalentes.\n- Cada item deve fazer sentido sozinho. Não repita o mesmo termo entre os itens.\n- Ordem de aprendizado: organize os itens como uma aula, dos conceitos básicos para os mais avançados, agrupando os do mesmo subtópico e sem usar termo que só seria entendido depois. Siga a lógica do conteúdo, não a ordem das fontes.\n- Sem numeração, sem números de citação como [1], sem comentários.\n- Responda SOMENTE com as {N} linhas.\n\nEXEMPLOS:\n{EXEMPLOS}';
+const PF_TYPES=[['nomes','Nomes próprios'],['termos','Termos técnicos'],['processos','Processos'],['formulas','Fórmulas e compostos'],['numeros','Números e datas']];
+function pfGet(){const o=S.settings.fillOpts||{};return{style:o.style||'mix',per:o.per||1,types:o.types||['nomes','termos','processos','formulas'],src:!!o.src}}
+function pfSet(p){S.settings.fillOpts=Object.assign(pfGet(),p);save();renderPaste()}
+function pfType(k){const o=pfGet(),t=o.types.indexOf(k)>=0?o.types.filter(x=>x!==k):o.types.concat(k);pfSet({types:t.length?t:[k]})}
+function fillPromptCreate(n){
+  const o=pfGet(),tpl=S.settings.fillPromptCustom||FILL_TPL;
+  const ex1='L: A molécula que fornece energia imediata à célula é o {{ATP}}.',ex2='L: Qual célula do sangue transporta oxigênio? {{hemácia|eritrócito}}';
+  const estilo={mix:'Para cada item, escolha o formato que identifica melhor o termo: uma afirmação com a lacuna no meio da frase, ou uma pergunta seguida da resposta entre {{ }}.',stmt:'Escreva sempre afirmações, com a lacuna dentro da frase.',ask:'Escreva sempre perguntas, com a resposta entre {{ }} logo depois da pergunta.'}[o.style];
+  const exemplos=o.style==='stmt'?ex1:o.style==='ask'?ex2:ex1+'\n'+ex2;
+  const per=o.per===1?'exatamente 1 termo por item':'de 1 a '+o.per+' termos por item';
+  const tipos=PF_TYPES.filter(x=>o.types.indexOf(x[0])>=0).map(x=>x[1].toLowerCase()).join(', ');
+  const fontes=o.src?'use SOMENTE as fontes carregadas, sem conhecimento externo e sem inventar':'tema, texto ou fontes carregadas';
+  return aiWrap(tpl.split('{N}').join(n).split('{ESTILO}').join(estilo).split('{LACUNAS}').join(per).split('{TIPOS}').join(tipos).split('{EXEMPLOS}').join(exemplos).split('{FONTES}').join(fontes));
+}
+const fillPromptTopic=n=>fillPromptCreate(n);
+function fillPromptBox(){
+  const v=S.settings.fillPromptCustom||FILL_TPL;
+  return '<div class="card-box"><h3>📝 Prompt do Preencher</h3><p>Modelo usado em “Colar da IA → Preencher → Criar”. Mantenha {N}, {ESTILO}, {LACUNAS}, {TIPOS}, {FONTES} e {EXEMPLOS}: o app troca cada um pela sua escolha.</p><textarea class="ta" id="fpt" style="min-height:180px;font-size:.8rem">'+esc(v)+'</textarea><div class="addrow" style="margin-top:8px"><button class="btn" onclick="saveFillPrompt()">💾 Salvar</button><button class="btn ghost" onclick="resetFillPrompt()">Restaurar padrão</button></div></div>';
+}
+function saveFillPrompt(){const v=$('fpt').value.trim();S.settings.fillPromptCustom=(!v||v===FILL_TPL)?'':v;save();toast(S.settings.fillPromptCustom?'✅ Prompt salvo.':'Prompt padrão.')}
+function resetFillPrompt(){S.settings.fillPromptCustom='';save();renderSettings();toast('Prompt restaurado.')}
+
+</script>
+<script>
+function fePrevHtml(){return fillParse(fe.txt).parts.map(p=>p.t==='text'?esc(p.s):'<span class="fb">'+esc(p.s)+(p.alts.length>1?' <small>+'+(p.alts.length-1)+'</small>':'')+'</span>').join('')}
+function feAltsRender(){
+  const el=$('fe-alts');if(!el)return;const pr=fillParse(fe.txt);
+  el.innerHTML=pr.blanks.length?'<label class="label" style="margin-top:14px">Lacunas · respostas aceitas (até 3)</label>'+pr.alts.map((a,n)=>'<div class="fe-alt"><span class="fe-n">'+(n+1)+'. '+esc(a[0])+'</span><input class="input" placeholder="também aceita" value="'+esc(a[1]||'')+'" oninput="feAlt('+n+',1,this.value)"><input class="input" placeholder="também aceita" value="'+esc(a[2]||'')+'" oninput="feAlt('+n+',2,this.value)"></div>').join(''):'';
+}
+function feAlt(n,i,val){
+  const re=new RegExp(FILL_SRC,'g');let m,k=0,head='',last=0;
+  while((m=re.exec(fe.txt))){
+    if(k===n){
+      const o=m[1].split('|').map(x=>x.trim()).filter(Boolean),al=[o[1]||'',o[2]||''];al[i-1]=String(val).replace(/[|{}]/g,'').trim();
+      head=fe.txt.slice(0,m.index)+'{{'+[o[0]||''].concat(al.filter(Boolean)).join('|')+'}}';last=m.index+m[0].length;break;
+    }
+    k++;
+  }
+  if(head){fe.txt=head+fe.txt.slice(last);const t=$('fe-t');if(t)t.value=fe.txt;fePrev()}
+}
+
+/* editor do Preencher */
+let fe=null,feActive=false;
+function openFill(setId){
+  const f=fol(curFolder);if(!f)return;
+  if(setId){const c=f.cards.find(x=>x.fill&&x.fill.set===setId);if(!c)return;fe={set:setId,txt:c.fill.txt,mode:'sel',imgQ:c.imgQ,audQ:c.audQ,imgA:c.imgA,audA:c.audA,at:-1,edit:true}}
+  else{fe={set:uid(),txt:'',mode:'sel',imgQ:null,audQ:null,imgA:null,audA:null,at:insIdx(f,insRef),edit:false};insRef=null}
+  feActive=true;renderFill();$('editor').classList.add('open');
+}
+function feTokens(){
+  const txt=fe.txt,tk=[],re=/\{\{([^{}]+?)\}\}|\S+/gu;let m;
+  while((m=re.exec(txt))){
+    if(m[0].indexOf('{{')===0&&m[1]!==undefined){tk.push({k:'b',s:m.index,e:m.index+m[0].length,ps:m.index,pe:m.index+m[0].length,w:m[1].trim()});continue}
+    const w=m[0],lead=(w.match(/^[^\p{L}\p{N}]+/u)||[''])[0].length,trail=(w.match(/[^\p{L}\p{N}]+$/u)||[''])[0].length;
+    if(lead+trail>=w.length){tk.push({k:'p',ps:m.index,pe:m.index+w.length,s:m.index,e:m.index+w.length,w});continue}
+    tk.push({k:'w',ps:m.index,pe:m.index+w.length,s:m.index+lead,e:m.index+w.length-trail,w:w.slice(lead,w.length-trail)});
+  }
+  return tk;
+}
+function feWords(){
+  const tk=feTokens();let h='',last=0;
+  tk.forEach((t,i)=>{
+    h+=esc(fe.txt.slice(last,t.ps));
+    if(t.k==='p')h+=esc(t.w);
+    else if(t.k==='b')h+='<span class="fw on" onclick="feTap('+i+')">'+esc(t.w)+'</span>';
+    else h+=esc(fe.txt.slice(t.ps,t.s))+'<span class="fw" onclick="feTap('+i+')">'+esc(t.w)+'</span>'+esc(fe.txt.slice(t.e,t.pe));
+    last=t.pe;
+  });
+  return h+esc(fe.txt.slice(last));
+}
+function feTap(i){
+  const t=feTokens()[i];if(!t)return;
+  fe.txt=t.k==='b'?fe.txt.slice(0,t.s)+t.w.split('|')[0].trim()+fe.txt.slice(t.e):fe.txt.slice(0,t.s)+'{{'+t.w+'}}'+fe.txt.slice(t.e);
+  renderFill();
+}
+function feWrap(){
+  const t=$('fe-t');if(!t)return;let a=t.selectionStart,b=t.selectionEnd;
+  if(a===b)return toast('Selecione um trecho do texto para ocultar.');
+  while(a<b&&/\s/.test(fe.txt[a]))a++;while(b>a&&/\s/.test(fe.txt[b-1]))b--;
+  if(a>=b)return toast('Selecione um trecho do texto para ocultar.');
+  const sel=fe.txt.slice(a,b);
+  if(/\{\{|\}\}/.test(sel))return toast('Esse trecho já tem marcas. Use "Limpar marcas".');
+  const re=new RegExp(FILL_SRC,'g');let m;
+  while((m=re.exec(fe.txt))){if(a<m.index+m[0].length&&b>m.index)return toast('Esse trecho se mistura com uma lacuna existente.')}
+  fe.txt=fe.txt.slice(0,a)+'{{'+sel+'}}'+fe.txt.slice(b);renderFill();
+}
+function feClear(){fe.txt=fe.txt.replace(new RegExp(FILL_SRC,'g'),(_,x)=>x.split('|')[0].trim());renderFill()}
+function fePrev(){
+  const bl=fillParse(fe.txt).blanks,el=$('fe-prev'),cnt=$('fe-cnt');
+  if(cnt)cnt.textContent=bl.length+(bl.length===1?' lacuna → 1 card':' lacunas → '+bl.length+' cards');
+  if(el)el.innerHTML=fePrevHtml()||'<span style="color:var(--muted)">O texto aparece aqui.</span>';
+}
+function feMedia(){
+  const el=$('fe-media');if(!el)return;
+  el.innerHTML='<div class="media-row"><button class="mbtn" onclick="fePick(\'img\')">🖼️ Imagem</button><button class="mbtn" onclick="fePick(\'aud\')">🎧 Áudio</button></div>'+
+    (fe.imgQ?'<div class="mprev"><img src="'+fe.imgQ+'" alt=""><div style="flex:1"></div><button onclick="feRm(\'imgQ\')" aria-label="Remover imagem">✕</button></div>':'')+
+    (fe.audQ?'<div class="mprev"><audio controls src="'+fe.audQ+'"></audio><button onclick="feRm(\'audQ\')" aria-label="Remover áudio">✕</button></div>':'');
+}
+function feRm(k){fe[k]=null;feMedia()}
+function fePick(t){
+  const inp=document.createElement('input');inp.type='file';inp.accept=t==='img'?'image/*':'audio/*';
+  inp.onchange=()=>{const file=inp.files[0];if(!file)return;
+    if(t==='img')readImage(file,u=>{fe.imgQ=u;feMedia()});
+    else{if(file.size>6*1024*1024)return toast('Áudio muito grande (máx. 6 MB).');const fr=new FileReader();fr.onload=()=>{fe.audQ=fr.result;feMedia()};fr.readAsDataURL(file)}};
+  inp.click();
+}
+function feMode(m){fe.mode=m;renderFill()}
+function renderFill(){
+  const f=fol(curFolder),tap=fe.mode==='tap';
+  $('editor-sheet').innerHTML='<div class="handle"></div><div class="ed-head"><div class="grow"><div class="ed-title">✍️ '+(fe.edit?'Editar Preencher':'Novo Preencher')+'</div><div class="ed-count">'+esc(f.name)+' · <span id="fe-cnt"></span></div></div></div>'+
+    '<div class="seg" style="margin-bottom:10px"><button class="'+(tap?'':'on')+'" onclick="feMode(\'sel\')">✂️ Selecionar</button><button class="'+(tap?'on':'')+'" onclick="feMode(\'tap\')">👆 Tocar palavras</button></div>'+
+    (tap?'<div class="sdesc" style="margin:0 0 6px">Toque nas palavras que quer esconder. Toque de novo para desfazer.</div><div class="fe-words">'+(fe.txt.trim()?feWords():'<span style="color:var(--muted)">Escreva ou cole o texto no modo Selecionar.</span>')+'</div>':
+      '<div class="sdesc" style="margin:0 0 6px">Cole o texto, selecione o trecho (toque longo seleciona a palavra) e toque em Ocultar.</div><textarea class="ta" id="fe-t" style="min-height:140px" placeholder="Ex.: A fotossíntese ocorre nos cloroplastos." oninput="fe.txt=this.value;fePrev();feAltsRender()">'+esc(fe.txt)+'</textarea>'+
+      '<div class="addrow" style="margin-top:8px"><button class="btn" onclick="feWrap()">🫥 Ocultar seleção</button><button class="btn ghost" onclick="feClear()">Limpar marcas</button></div>')+
+    '<label class="label" style="margin-top:14px">Como vai aparecer (cada lacuna vira um card)</label><div class="ft fill fe-prev" id="fe-prev"></div>'+
+    '<div id="fe-alts"></div><div class="ed-side"><label class="label">🖼️ Mídia (opcional)</label><div id="fe-media"></div></div>'+
+    (fe.edit?'<button class="btn ghost full" style="color:var(--rose);margin-bottom:10px" onclick="feDelete()">🗑️ Excluir este grupo</button>':'')+
+    '<div class="actions"><button class="btn ghost" onclick="closeEditor()">Fechar</button><button class="btn wide" onclick="feSave()">💾 Salvar</button></div>';
+  fePrev();feAltsRender();feMedia();
+}
+function feSave(){
+  const bl=fillParse(fe.txt).blanks;
+  if(!bl.length)return toast('Marque pelo menos uma lacuna.');
+  if(bl.length>40)return toast('No máximo 40 lacunas por texto.');
+  if(fe.txt.length>4000)return toast('Texto muito longo (máx. 4000 caracteres).');
+  const fe0=fe.txt,f=fol(curFolder),n=fillSync(f,fe.set,fe.txt,{imgQ:fe.imgQ,audQ:fe.audQ,imgA:fe.imgA,audA:fe.audA},fe.at);
+  refreshAll();save();closeEditor();toast('✅ '+n+(n===1?' card de lacuna salvo.':' cards de lacuna salvos.')+(fillParse(fe0).extra?' (cada lacuna aceita no máximo 3 respostas; as extras foram ignoradas)':''));
+}
+function feDelete(){
+  const f=fol(curFolder),n=f.cards.filter(c=>c.fill&&c.fill.set===fe.set).length;
+  confirmBox('Excluir grupo?','Os '+n+' card'+(n!==1?'s':'')+' deste texto serão apagados, com o progresso. Isso não pode ser desfeito.','Excluir',()=>{
+    f.cards=f.cards.filter(c=>!(c.fill&&c.fill.set===fe.set));refreshAll();save();closeEditor();toast('🗑️ Grupo excluído.');
+  });
+}
+
+/* prompts de IA (Preencher) */
+
+</script>
+<script>
+function fillPromptMark(){return aiWrap('Você vai marcar lacunas de estudo no meu texto. Devolva EXATAMENTE o mesmo texto, sem mudar, adicionar ou remover nenhuma palavra, apenas colocando {{ }} em volta dos termos que valem ser memorizados (nomes próprios, termos técnicos, fórmulas, processos).\n\nREGRAS:\n- Um trecho por linha, cada linha começando com "L: ".\n- Quebre o texto em frases ou trechos curtos que façam sentido sozinhos.\n- 1 a 4 lacunas por linha; não esconda palavras comuns.\n- Responda SOMENTE com as linhas L:, sem comentários nem numeração.\n\nExemplo:\nL: A fotossíntese ocorre nos {{cloroplastos}}.\nL: A {{mitocôndria}} produz {{ATP}} na respiração celular.\n\nMEU TEXTO:\n[COLE AQUI]')}
+function copyAny(t,msg){
+  const ok=()=>toast(msg),fb=()=>{const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();try{document.execCommand('copy');ok()}catch(e){toast('Não consegui copiar.')}x.remove()};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb();
+}
+
+
+</script>
+<script>
+/* ═══════════ TECLADO E MOUSE ═══════════ */
+let kbdSeen=false,kbT=null;
+const isTyping=t=>!!(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+function kbdHelp(){
+  const r=(k,t)=>'<tr><td><kbd>'+k+'</kbd></td><td>'+t+'</td></tr>',h=t=>'<tr><td colspan="2"><b>'+t+'</b></td></tr>';
+  openModal('<div class="stitle">⌨️ Atalhos</div><table class="kb">'+
+    h('Revisão e estudo')+r('Espaço / Enter','Mostrar a resposta')+r('1 / 2 / 3 / 4','Errei / Difícil / Bom / Fácil')+r('Esc','Sair')+
+    h('Preencher')+r('(digitar)','Vai direto para a lacuna')+r('Enter','Conferir; depois aceita a nota sugerida')+r('Esc','Tirar o cursor do campo')+
+    h('Navegar')+r('← →','Card anterior / próximo')+r('Espaço / Enter','Virar')+
+    h('Pasta e editor')+r('↑ ↓','Percorrer os cards da pasta')+r('Enter','Abrir/fechar o card')+r('N','Novo card')+r('Ctrl+Enter','Salvar e criar próximo')+r('Ctrl+S','Salvar')+r('Alt+← →','Card anterior / próximo (no editor)')+
+    h('Geral')+r('Esc','Fechar janela, editor ou voltar')+r('Alt+1 a 4','Pastas / Trilhas / Grupos / Configurações')+r('?','Esta lista')+
+    h('Mouse')+r('Botão direito','Menu do card')+r('Duplo clique','Editar o card')+
+    '</table><div class="actions"><button class="btn ghost" onclick="closeModal()">Fechar</button></div>');
+}
+function editCard(c){if(c.fill)openFill(c.fill.set);else openEditor(c.id)}
+function cardMenu(id){
+  openModal('<div class="stitle">Card</div><button class="btn full" onclick="closeModal();editCard(fol(curFolder).cards.find(c=>c.id===\''+id+'\'))">✏️ Editar</button>'+
+    '<button class="btn ghost full" style="margin-top:8px" onclick="closeModal();insMenu(\''+id+'\',0)">＋ Inserir antes</button><button class="btn ghost full" style="margin-top:8px" onclick="closeModal();insMenu(\''+id+'\',1)">＋ Inserir depois</button>'+
+    '<div class="actions"><button class="btn ghost" onclick="closeModal()">Cancelar</button></div>');
+}
+/* elementos com onclick que não são botões passam a aceitar Tab e Enter/Espaço */
+function kbdBridge(){
+  document.querySelectorAll('[onclick]').forEach(el=>{
+    if(el.dataset.kb)return;el.dataset.kb='1';
+    if(/^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(el.tagName)||el.hasAttribute('tabindex'))return;
+    el.tabIndex=0;el.setAttribute('role','button');
+  });
+}
+new MutationObserver(()=>{clearTimeout(kbT);kbT=setTimeout(()=>{kbdBridge();fillScrollAll()},50)}).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('keydown',e=>{
+  const t=e.target;
+  if((e.key==='Enter'||e.key===' ')&&t&&t.getAttribute&&t.getAttribute('role')==='button'&&!/^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(t.tagName)){e.preventDefault();e.stopImmediatePropagation();t.click()}
+});
+document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229||e.key==='Unidentified'||e.key==='Dead'||e.defaultPrevented)return;
+  const k=e.key,ctrl=e.ctrlKey||e.metaKey,t=e.target,typing=isTyping(t),plain=!ctrl&&!e.altKey;
+  if((plain&&k.length===1&&k!==' ')||k.indexOf('Arrow')===0||k==='Tab'||k==='Escape'||ctrl)kbdSeen=true;
+  if($('occ')&&$('occ').classList.contains('open'))return;
+  if($('modal').classList.contains('open')){
+    if(k==='Escape'){e.preventDefault();closeModal()}
+    else if(k==='Enter'&&!typing&&!/^(BUTTON|A)$/.test(t.tagName)){const b=[...document.querySelectorAll('#modal-sheet .btn')].filter(x=>!x.classList.contains('ghost')&&!x.classList.contains('danger'));if(b.length===1){e.preventDefault();b[0].click()}}
+    return;
+  }
+  if($('editor').classList.contains('open')){
+    if(k==='Escape'){e.preventDefault();closeEditor()}
+    else if(ctrl&&k==='Enter'){e.preventDefault();if(feActive)feSave();else if(ed)edSaveNext()}
+    else if(ctrl&&k.toLowerCase()==='s'){e.preventDefault();if(feActive)feSave();else if(ed)edSave()}
+    else if(e.altKey&&!ctrl&&(k==='ArrowLeft'||k==='ArrowRight')&&!feActive&&ed&&ed.idx!==null){e.preventDefault();edNav(k==='ArrowLeft'?-1:1)}
+    return;
+  }
+  if(cur==='s-study'&&sess){
+    const c=sess.queue[sess.i];
+    if(k==='Escape'){e.preventDefault();if(typing)t.blur();else back();return}
+    if(!c){if(k==='Enter'){e.preventDefault();back()}return}
+    if(isTyped(c)&&!sess.flipped){
+      if(plain&&k.length===1&&k!==' '&&!typing&&kbdMode()!=='never'){fillFocus();return}       /* o caractere cai direto na lacuna */
+      if(k==='Enter'&&!typing){e.preventDefault();fillCheck()}
+      return;
+    }
+    if(sess.flipped){
+      if(typing)return;
+      if(plain&&k>='1'&&k<='4'){e.preventDefault();judge(+k-1);return}
+      if(isTyped(c)&&k==='Enter'&&sess.fl&&sess.fl.res&&Date.now()-sess.fl.t>300&&!e.repeat){e.preventDefault();judge(sess.fl.res.sug)}
+      return;
+    }
+    if((k===' '||k==='Enter')&&!typing&&!e.repeat){e.preventDefault();flip()}
+    return;
+  }
+  if(typing)return;
+  if(cur==='s-browse'&&br){if(k==='Escape'){e.preventDefault();back()}else if(k==='Enter'){e.preventDefault();brFlip()}return}
+  if(k==='?'){e.preventDefault();kbdHelp();return}
+  if(e.altKey&&!ctrl&&k>='1'&&k<='4'&&typeof navTo==='function'){e.preventDefault();navTo(['folders','trails','groups','settings'][+k-1]);return}
+  if(cur==='s-folder'){
+    if(k==='ArrowDown'||k==='ArrowUp'){
+      const l=[...document.querySelectorAll('#s-folder .ci-main')],i=l.indexOf(document.activeElement),n=i<0?0:Math.max(0,Math.min(l.length-1,i+(k==='ArrowDown'?1:-1)));
+      if(l[n]){e.preventDefault();l[n].focus();l[n].scrollIntoView({block:'nearest'})}return;
+    }
+    if(plain&&k.toLowerCase()==='n'){e.preventDefault();openEditor(null);return}
+  }
+  if(k==='Escape'&&cur&&cur!=='s-home'){e.preventDefault();back()}
+});
+document.addEventListener('contextmenu',e=>{
+  const ci=e.target.closest&&e.target.closest('.ci');if(!ci||cur!=='s-folder')return;
+  e.preventDefault();if(e.pointerType==='touch')return;cardMenu(ci.id.slice(3));
+});
+document.addEventListener('dblclick',e=>{
+  const ci=e.target.closest&&e.target.closest('.ci');if(!ci||cur!=='s-folder'||e.target.closest('button'))return;
+  const c=fol(curFolder).cards.find(x=>x.id===ci.id.slice(3));if(c)editCard(c);
+});
+/* configurações */
+
+</script>
+<script>
+/* ═══════════ TECLAS ALTERNATIVAS (para teclados com Q, W, A ou S com defeito) ═══════════
+   Opção em Configurações (S.settings.altKeys = 'off' | 'shift' | 'fn' | 'both'; padrão 'off'; true antigo = 'both').
+   shift: Shift + ↑ → w · Shift + ↓ → s · Shift + ← → q · Shift + → → a
+   fn: Fn + setas costuma chegar como PageUp/PageDown/Home/End → w / s / q / a.
+   Digita sempre minúscula. As teclas normais continuam funcionando. */
+const ALT_KEYS={ArrowUp:'w',ArrowDown:'s',ArrowLeft:'q',ArrowRight:'a',PageUp:'w',PageDown:'s',Home:'q',End:'a'};
+const altMode=()=>{const v=S&&S.settings&&S.settings.altKeys;return v===true?'both':(v==='shift'||v==='fn'||v==='both')?v:'off'};
+const altKeysOn=()=>altMode()!=='off';
+const altIsField=el=>!!el&&!el.readOnly&&!el.disabled&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&/^(text|search|url|tel|email|password|)$/.test(el.type||'')));
+function altKeysInsert(el,ch){
+  const a=el.selectionStart,b=el.selectionEnd;
+  if(el.maxLength>0&&el.value.length-((typeof a==='number'&&typeof b==='number')?b-a:0)>=el.maxLength)return;
+  if(typeof a==='number'&&typeof b==='number'&&el.setRangeText)el.setRangeText(ch,a,b,'end');else el.value+=ch;
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+}
+document.addEventListener('keydown',e=>{
+  if(!altKeysOn()||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
+  const ch=ALT_KEYS[e.key];if(!ch)return;
+  const m=altMode(),isArrow=e.key.indexOf('Arrow')===0;
+  if(isArrow){if(!e.shiftKey||m==='fn')return}                /* setas só com Shift e se o modo permitir */
+  else if(m==='shift')return;                                  /* Page/Home/End só no modo Fn */
+  let el=altIsField(e.target)?e.target:null;
+  if(!el&&cur==='s-study'&&sess&&!sess.flipped){              /* card digitado sem o cursor no campo */
+    const c=sess.queue[sess.i];if(c&&isTyped(c)){fillFocus();el=$('fill-in')}
+  }
+  if(!altIsField(el))return;
+  e.preventDefault();e.stopPropagation();kbdSeen=true;
+  altKeysInsert(el,ch);
+},true);
+function setAltKeys(v){S.settings.altKeys=v;save();renderSettings()}
+function altKeysBox(){
+  const m=altMode(),b=(k,t)=>'<button class="'+(m===k?'on':'')+'" onclick="setAltKeys(\''+k+'\')">'+t+'</button>';
+  return '<div class="card-box"><h3>🔤 Teclas alternativas</h3><p>Para teclado com Q, W, A ou S falhando. <b>Shift + ↑</b> digita W, <b>Shift + ↓</b> digita S, <b>Shift + ←</b> digita Q e <b>Shift + →</b> digita A. No modo <b>Fn</b>, valem as teclas que o Fn + setas costuma enviar: Page Up = W, Page Down = S, Home = Q, End = A (se o teclado as enviar). Sempre minúsculas; as teclas normais continuam funcionando.</p>'+
+    '<div class="seg">'+b('off','Desativado')+b('shift','Shift<br>+ setas')+b('fn','Fn<br>+ setas')+b('both','Os dois')+'</div></div>';
+}
+
+</script>
+<script>
+function setFillRigor(r){S.settings.fillRigor=r;save();renderSettings()}
+function setKbdMode(m){S.settings.kbd=m;save();renderSettings()}
+function fillBox(){
+  const r=fillRigor(),b=(k,t)=>'<button class="'+(r===k?'on':'')+'" onclick="setFillRigor(\''+k+'\')">'+t+'</button>';
+  return '<div class="card-box"><h3>✍️ Preencher: correção</h3><p>Como comparar o que você digitou com a resposta. Espaços extras nas pontas nunca contam. Para fórmulas (CO ≠ Co), use Exato.</p><div class="seg">'+b('exact','Exato')+b('case','Ignorar<br>maiúsculas')+b('accent','Ignorar maiús.<br>e acentos')+'</div></div>';
+}
+function kbdBox(){
+  const m=kbdMode(),b=(k,t)=>'<button class="'+(m===k?'on':'')+'" onclick="setKbdMode(\''+k+'\')">'+t+'</button>';
+  return '<div class="card-box"><h3>⌨️ Teclado no Preencher</h3><p>Se o cursor entra sozinho na lacuna e se o que você digita vai direto para ela. “Automático” liga ao detectar um teclado físico.</p><div class="seg">'+b('auto','Automático')+b('always','Sempre<br>focar')+b('never','Nunca')+'</div><button class="btn ghost full" style="margin-top:10px" onclick="kbdHelp()">Ver atalhos de teclado</button></div>';
+}
+
+function validFill(f){if(!(f&&f.set&&f.txt&&Number.isInteger(+f.n)&&f.ans))return null;const o={set:String(f.set).slice(0,40),n:+f.n,ans:String(f.ans).slice(0,300),txt:String(f.txt).slice(0,4000)};if(Array.isArray(f.alts)&&f.alts.length>1)o.alts=f.alts.slice(0,3).map(x=>String(x).slice(0,300));return o}
+
+
+</script>
+<script>
+/* ═══════════ EDIÇÃO WEB ═══════════
+   O site só tem cards de texto e de lacunas. Imagem, áudio e oclusão ficam
+   exclusivos do app Android. Este arquivo substitui as funções que antes
+   vinham do módulo de oclusão e limpa dados que chegam de backups do app. */
+const qFace=c=>c.fill?fillQFace(c):face('Pergunta',c.q);
+const aFace=c=>c.fill?fillAnsFace(c):face('Resposta',c.a,null,null,'ans');
+const editCall=c=>c.fill?"openFill('"+c.fill.set+"')":"openEditor('"+c.id+"')";
+const cleanSets=()=>[];
+/* Remove mídia e oclusão. Card que só tinha imagem/áudio/oclusão (sem texto) é descartado. */
+let webDropped=0;
+function webStrip(f){
+  const keep=[];
+  (f.cards||[]).forEach(c=>{
+    const had=!!(c._m||c.imgQ||c.imgA||c.audQ||c.audA||c.occ);delete c._m;
+    c.imgQ=c.imgA=c.audQ=c.audA=null;
+    if(c.occ){webDropped++;return}
+    if(had&&!c.fill&&(!String(c.q||'').trim()||!String(c.a||'').trim())){webDropped++;return}
+    keep.push(c);
+  });
+  f.cards=keep;delete f.occSets;return f;
+}
+const fixOcc=webStrip;
+
+</script>
+<script>
+/* ═══════════ INÍCIO ═══════════ */
+S=load()||seed();
+if(!S.settings)S.settings={lockMode:'soft',unlockPct:80};
+if(!S.settings.limit)S.settings.limit={mode:'afterTrail',perDay:20};
+if(!S.daily)S.daily={date:'',count:0};
+if(!Array.isArray(S.groups))S.groups=[];
+cleanGroups();
+refreshAll();save();
+applyZoom();
+go('s-home',{replace:true});
+kbdBridge();
+
+</script>
+<script>
+/* ═══════════ PWA: instalação, offline, atualização, botão Voltar ═══════════ */
+let installEv=null;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEv=e;if(cur==='s-settings')renderSettings()});
+window.addEventListener('appinstalled',()=>{installEv=null;toast('✅ FlashMind instalado!');if(cur==='s-settings')renderSettings()});
+
+async function installApp(){
+  if(!installEv)return;
+  installEv.prompt();
+  try{await installEv.userChoice}catch(e){}
+  installEv=null;if(cur==='s-settings')renderSettings();
+}
+/* Cartão da tela de Configurações */
+function installBox(){
+  let body;
+  if(isStandalone())body='<p>✅ Você já está usando o FlashMind como aplicativo.</p>';
+  else if(installEv)body='<p>Instale para abrir direto da tela inicial, em tela cheia e funcionando offline.</p><button class="btn full" onclick="installApp()">📲 Instalar aplicativo</button>';
+  else if(isIOS())body='<p>No iPhone/iPad: toque em <b>Compartilhar</b> (⬆️) no Safari e depois em <b>Adicionar à Tela de Início</b>.</p>';
+  else body='<p>No menu do navegador (⋮), escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</p>';
+  return '<div class="card-box"><h3>📲 Aplicativo</h3>'+body+
+    '<p style="margin-top:10px;font-size:.85em;opacity:.75">Seus cards ficam salvos só neste aparelho. Faça backup de vez em quando (em Backup, mais abaixo). Imagem, áudio e oclusão de imagem existem só no app Android.</p></div>';
+}
+
+/* Service worker + aviso de nova versão */
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      const ask=w=>toast('Nova versão disponível',{label:'Atualizar',fn:()=>w.postMessage('SKIP_WAITING')});
+      if(reg.waiting&&navigator.serviceWorker.controller)ask(reg.waiting);
+      reg.addEventListener('updatefound',()=>{
+        const w=reg.installing;
+        w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)ask(w)});
+      });
+      setInterval(()=>reg.update().catch(()=>{}),60*60*1000);
+    }).catch(()=>{});
+    let reloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(reloaded)return;reloaded=true;location.reload()});
+  });
+}
+
+/* Pede armazenamento persistente (evita o navegador apagar os dados) */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+
+/* Botão/gesto Voltar do celular */
+try{
+  history.replaceState({fm:0},'');history.pushState({fm:1},'');
+  window.addEventListener('popstate',()=>{if(window.__nativeBack())history.pushState({fm:1},'')});
+}catch(e){}
+
+/* Arquivo recebido pelo "Compartilhar → FlashMind" do celular */
+async function webSharedCheck(){
+  if(!/[?&]shared=1/.test(location.search))return;
+  try{history.replaceState({fm:1},'',location.pathname)}catch(e){}
+  try{
+    const c=await caches.open('flashmind-share'),r=await c.match('shared.json');if(!r)return;
+    const raw=await r.text();await c.delete('shared.json');
+    let d;try{d=JSON.parse(raw)}catch(e){return toast('❌ Arquivo inválido ou corrompido.')}
+    if(!d||d.format!=='flashmind-backup'||!Array.isArray(d.folders)||d.type==='all')return importData(d);
+    const nf=d.folders.length,nc=d.folders.reduce((n,f)=>n+((f&&f.cards)||[]).length,0),tr=(d.trails||[])[0],isT=d.type==='trail'&&tr;
+    confirmBox(isT?'Importar trilha?':'Importar pastas?','Vai adicionar '+(isT?'a trilha “'+tr.name+'”':nf+' pasta'+(nf!==1?'s':''))+' com '+nc+' card'+(nc!==1?'s':'')+(d.progress?' (com progresso)':' (sem progresso)')+'. Nada do que você já tem será alterado.','Importar',()=>importData(d));
+  }catch(e){}
+}
+webSharedCheck();
+
+</script>
+</body>
+</html>
