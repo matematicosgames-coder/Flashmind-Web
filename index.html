@@ -416,7 +416,7 @@ function seed(){
   return {
     folders:[etio,fisio,manif,trat,farm,cel],
     trails:[{id:uid(),name:'Insuficiência cardíaca',icon:'🫀',steps:steps}],
-    settings:{lockMode:'soft',unlockPct:80,spaced:true,limit:{mode:'afterTrail',perDay:20}},
+    settings:{lockMode:'soft',unlockPct:80,spaced:false,spacedMig:true,limit:{mode:'afterTrail',perDay:20}},
     daily:{date:'',count:0},
     groups:[]
   };
@@ -531,7 +531,7 @@ function bumpDaily(c){if(limitApplies(folderOf(c))){dailyCount();S.daily.count++
    • APRENDIZADO (trilha em andamento, ou revisão espaçada desativada): sem espera.
      O card volta na mesma sessão até ter 2 acertos seguidos. Nada é agendado.
    • REVISÃO ESPAÇADA (pasta solta, ou trilha já concluída): SM-2 com limite diário. */
-const spacedOn=()=>S.settings.spaced!==false;
+const spacedOn=()=>S.settings.spaced===true;   /* padrão: desativada */
 function useSRS(f){
   if(!spacedOn()||!f)return false;
   const t=trailOf(f.id);
@@ -613,7 +613,7 @@ function renderHome(){
   if(homeTab==='folders'){
     list=loose.length?loose.map(f=>{
       const d=f.cards.filter(isDue).length;
-      return '<button class="row" onclick="openFolder(\''+f.id+'\')"><div class="ico">'+f.icon+'</div><div class="info"><div class="nm">'+esc(f.name)+(f.noReview?'<span class="pill mute">⏸️ fora da revisão</span>':'')+(d?'<span class="pill rose">'+d+' atrasado'+(d>1?'s':'')+'</span>':'')+'</div><div class="ds">'+f.cards.length+' card'+(f.cards.length!==1?'s':'')+'</div></div><div class="arr">›</div></button>';
+      return '<button class="row" onclick="openFolder(\''+f.id+'\')"><div class="ico">'+f.icon+'</div><div class="info"><div class="nm">'+esc(f.name)+(f.noReview&&spacedOn()?'<span class="pill mute">⏸️ fora da revisão</span>':'')+(d?'<span class="pill rose">'+d+' atrasado'+(d>1?'s':'')+'</span>':'')+'</div><div class="ds">'+f.cards.length+' card'+(f.cards.length!==1?'s':'')+'</div></div><div class="arr">›</div></button>';
     }).join(''):'<div class="empty"><span class="em">📂</span><div class="et">Nenhuma pasta solta</div>Toque em <b>Nova pasta</b> para começar.</div>';
     list+='<div class="note">Pastas que fazem parte de uma trilha aparecem dentro dela, na aba Trilhas.</div>';
   }else{
@@ -621,7 +621,7 @@ function renderHome(){
     list=tl.length?tl.map(t=>{
       const n=t.steps.length,d=t.steps.filter(s=>s.done).length,ci=firstOpen(t);
       const cf=ci>=0?fol(t.steps[ci].folderId):null;
-      return '<button class="row" onclick="openTrail(\''+t.id+'\')"><div class="ico">'+t.icon+'</div><div class="info"><div class="nm">'+esc(t.name)+(t.noReview?'<span class="pill mute">⏸️ fora da revisão</span>':'')+'</div><div class="ds">'+d+' de '+n+' etapa'+(n!==1?'s':'')+' dominada'+(d!==1?'s':'')+(cf?' · agora: '+esc(cf.name):' · tudo dominado')+'</div><div class="bar"><div class="fill" style="width:'+(n?d/n*100:0)+'%"></div></div></div><div class="arr">›</div></button>';
+      return '<button class="row" onclick="openTrail(\''+t.id+'\')"><div class="ico">'+t.icon+'</div><div class="info"><div class="nm">'+esc(t.name)+(t.noReview&&spacedOn()?'<span class="pill mute">⏸️ fora da revisão</span>':'')+'</div><div class="ds">'+d+' de '+n+' etapa'+(n!==1?'s':'')+' dominada'+(d!==1?'s':'')+(cf?' · agora: '+esc(cf.name):' · tudo dominado')+'</div><div class="bar"><div class="fill" style="width:'+(n?d/n*100:0)+'%"></div></div></div><div class="arr">›</div></button>';
     }).join(''):'<div class="empty"><span class="em">🧭</span><div class="et">Nenhuma trilha ainda</div>Uma trilha reúne pastas em ordem: você só avança quando domina a etapa anterior.</div>';
   }
   $('s-home').innerHTML=
@@ -771,17 +771,18 @@ function renderFolder(){
   if(!f){go('s-home',{replace:true});return}
   const t=trailOf(f.id),locked=isLocked(f.id);
   const m=f.cards.filter(mastered).length,nm=f.cards.filter(c=>!hasMedia(c)).length,no=f.cards.filter(c=>c.noReview).length;
+  if(!spacedOn()&&folderFilter==='off')folderFilter='all';
   const shown=f.cards.map((c,i)=>({c:c,i:i})).filter(x=>folderFilter==='all'||(folderFilter==='off'?!!x.c.noReview:!hasMedia(x.c)));
   const items=shown.length?shown.map(x=>{
     const c=x.c,k=Math.min(2,c.streak||0);
-    return '<div class="ci'+(c.noReview?' off':'')+'" id="ci-'+c.id+'"><div class="ci-main" onclick="toggleCard(\''+c.id+'\')"><span class="num">#'+(x.i+1)+'</span><div class="ci-text"><div class="ci-q">'+(c.occ?occListQ(c):c.fill?fillListQ(c):esc(c.q||(c.imgQ?'🖼️ imagem':'🎧 áudio')))+'</div><div class="ci-a">'+(c.occ?occView(c,true):esc(c.a||(c.imgA?'🖼️ imagem':'🎧 áudio')))+'</div><div class="ci-meta">'+(c.fill?'<span>✍️</span>':'')+((c.imgQ||c.imgA||c.occ)?'<span>🖼️</span>':'')+((c.audQ||c.audA)?'<span>🎧</span>':'')+(c.noReview?'<span title="Fora da revisão">⏸️</span>':'')+'<span class="dots '+(k>=2?'on':'')+'" title="Acertos seguidos">'+'●'.repeat(k)+'○'.repeat(2-k)+'</span></div><div class="ci-ins"><button onclick="event.stopPropagation();insMenu(\''+c.id+'\',0)">＋ Acima</button><button onclick="event.stopPropagation();insMenu(\''+c.id+'\',1)">＋ Abaixo</button></div><div class="ci-ins"><button onclick="event.stopPropagation();toggleCardReview(\''+c.id+'\')">'+(c.noReview?'🔁 Incluir na revisão':'⏸️ Tirar da revisão')+'</button></div></div></div><button class="ci-edit" onclick="'+editCall(c)+'" aria-label="Editar card">✏️</button></div>';
+    return '<div class="ci'+(c.noReview&&spacedOn()?' off':'')+'" id="ci-'+c.id+'"><div class="ci-main" onclick="toggleCard(\''+c.id+'\')"><span class="num">#'+(x.i+1)+'</span><div class="ci-text"><div class="ci-q">'+(c.occ?occListQ(c):c.fill?fillListQ(c):esc(c.q||(c.imgQ?'🖼️ imagem':'🎧 áudio')))+'</div><div class="ci-a">'+(c.occ?occView(c,true):esc(c.a||(c.imgA?'🖼️ imagem':'🎧 áudio')))+'</div><div class="ci-meta">'+(c.fill?'<span>✍️</span>':'')+((c.imgQ||c.imgA||c.occ)?'<span>🖼️</span>':'')+((c.audQ||c.audA)?'<span>🎧</span>':'')+(c.noReview&&spacedOn()?'<span title="Fora da revisão">⏸️</span>':'')+'<span class="dots '+(k>=2?'on':'')+'" title="Acertos seguidos">'+'●'.repeat(k)+'○'.repeat(2-k)+'</span></div><div class="ci-ins"><button onclick="event.stopPropagation();insMenu(\''+c.id+'\',0)">＋ Acima</button><button onclick="event.stopPropagation();insMenu(\''+c.id+'\',1)">＋ Abaixo</button></div>'+(spacedOn()?'<div class="ci-ins"><button onclick="event.stopPropagation();toggleCardReview(\''+c.id+'\')">'+(c.noReview?'🔁 Incluir na revisão':'⏸️ Tirar da revisão')+'</button></div>':'')+'</div></div><button class="ci-edit" onclick="'+editCall(c)+'" aria-label="Editar card">✏️</button></div>';
   }).join(''):'<div class="empty"><span class="em">'+(f.cards.length?'🎉':'🃏')+'</span><div class="et">'+(f.cards.length?'Todos os cards têm mídia':'Pasta vazia')+'</div>'+(f.cards.length?'':'Use os botões acima para adicionar cards.')+'</div>';
   $('s-folder').innerHTML=
     '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">'+f.icon+' '+esc(f.name)+'</div><button class="icon-btn" onclick="shareDlg(\'folder\',curFolder)" aria-label="Compartilhar ou salvar pasta">📤</button><button class="icon-btn" onclick="deleteFolder()" aria-label="Excluir pasta">🗑️</button></div>'+
-    '<div class="chips"><span class="chip"><b>'+f.cards.length+'</b> cards</span><span class="chip"><b>'+m+'</b> dominados ('+pctOf(f)+'%)</span>'+(t?'<span class="chip">🧭 '+esc(t.name)+'</span>':'')+(t&&t.noReview?'<span class="chip">⏸️ Trilha fora da revisão</span>':'<button class="chip '+(f.noReview?'':'on')+'" onclick="toggleFolderReview()">'+(f.noReview?'⏸️ Fora da revisão':'🔁 Na revisão')+'</button>')+'</div>'+
+    '<div class="chips"><span class="chip"><b>'+f.cards.length+'</b> cards</span><span class="chip"><b>'+m+'</b> dominados ('+pctOf(f)+'%)</span>'+(t?'<span class="chip">🧭 '+esc(t.name)+'</span>':'')+(!spacedOn()?'':(t&&t.noReview?'<span class="chip">⏸️ Trilha fora da revisão</span>':'<button class="chip '+(f.noReview?'':'on')+'" onclick="toggleFolderReview()">'+(f.noReview?'⏸️ Fora da revisão':'🔁 Na revisão')+'</button>'))+'</div>'+
     (locked?'<div class="lockbar">🔒 Esta etapa ainda está trancada. Você abriu por sua escolha, então o progresso dela já conta.</div>':'')+
     '<div class="tools"><button class="main" onclick="openEditor(null)">＋ Novo<br>card</button><button onclick="openPaste()">📋 Colar<br>da IA</button><button onclick="openFill(null)">✍️ Preencher</button></div>'+
-    (f.cards.length?'<div class="chips" style="padding-top:0"><button class="chip '+(folderFilter==='all'?'on':'')+'" onclick="setFilter(\'all\')">Todos ('+f.cards.length+')</button><button class="chip '+(folderFilter==='nomedia'?'on':'')+'" onclick="setFilter(\'nomedia\')">Sem mídia ('+nm+')</button>'+(no?'<button class="chip '+(folderFilter==='off'?'on':'')+'" onclick="setFilter(\'off\')">Fora da revisão ('+no+')</button>':'')+'</div>':'')+
+    (f.cards.length?'<div class="chips" style="padding-top:0"><button class="chip '+(folderFilter==='all'?'on':'')+'" onclick="setFilter(\'all\')">Todos ('+f.cards.length+')</button><button class="chip '+(folderFilter==='nomedia'?'on':'')+'" onclick="setFilter(\'nomedia\')">Sem mídia ('+nm+')</button>'+(no&&spacedOn()?'<button class="chip '+(folderFilter==='off'?'on':'')+'" onclick="setFilter(\'off\')">Fora da revisão ('+no+')</button>':'')+'</div>':'')+
     '<div class="body"><div class="grid">'+items+'</div></div>';
   dock(f.cards.length?'<button class="btn" onclick="openModes(\'folder\')">▶ Estudar agora</button>':'');
 }
@@ -925,6 +926,7 @@ function renderEditor(){
     (isNewC?'':'<div class="ed-nav"><button onclick="edNav(-1)" aria-label="Card anterior" '+(nextTextIdx(f,ed.idx,-1)<0?'disabled style="opacity:.3"':'')+'>‹</button><button onclick="edNav(1)" aria-label="Próximo card" '+(last?'disabled style="opacity:.3"':'')+'>›</button></div>')+'</div>'+
     '<div class="ed-side"><label class="label">🔍 Pergunta</label><textarea class="ta" id="ed-q" oninput="ed.q=this.value">'+esc(ed.q)+'</textarea></div>'+
     '<div class="ed-side"><label class="label">💡 Resposta</label><textarea class="ta" id="ed-a" oninput="ed.a=this.value">'+esc(ed.a)+'</textarea></div>'+
+    (isNewC?'':'<div class="addrow" style="margin:0 0 8px"><button class="btn ghost" style="padding:10px 6px;font-size:.85rem" onclick="edInsert(0)">⬆ Novo antes</button><button class="btn ghost" style="padding:10px 6px;font-size:.85rem" onclick="edInsert(1)">⬇ Novo depois</button></div>')+
     (isNewC?'':'<button class="btn ghost full" style="color:var(--rose);margin-bottom:10px" onclick="edDelete()">🗑️ Excluir este card</button>')+
     '<div class="actions"><button class="btn ghost" onclick="closeEditor()">Fechar</button>'+
     '<button class="btn ghost" onclick="edSave()">💾 Salvar</button>'+
@@ -967,6 +969,17 @@ function edNav(dir){
 }
 
 
+/* Cria um card novo logo antes (0) ou depois (1) do que está aberto. Salva o atual antes. */
+function edInsert(after){
+  if(ed.idx===null)return;
+  const fid=ed.folderId,at=ed.idx+(after?1:0);
+  if(!edCommit())return;
+  ed=blankEd(fid);ed.at=at;
+  renderEditor();if(cur==='s-folder')renderFolder();
+  toast(after?'Novo card depois do #'+at:'Novo card antes do #'+(at+1));
+  const t=$('ed-q');if(t)t.focus();
+}
+
 </script>
 <script>
 /* ═══════════ TRILHAS ═══════════ */
@@ -992,18 +1005,18 @@ function renderTrail(){
     const f=fol(st.folderId);if(!f)return '';
     const state=stepState(t,i),p=pctOf(f);
     const ico={done:'✅',current:'🟢',open:'🟢',locked:'🔒'}[state];
-    return '<div class="step '+state+'"><div class="step-ico">'+ico+'</div><div class="step-info" onclick="openFolder(\''+f.id+'\')"><div class="step-name">'+(i+1)+'. '+f.icon+' '+esc(f.name)+'</div><div class="step-sub">'+f.cards.length+' cards · '+p+'% dominado'+(state==='done'?'':' (meta '+pct+'%)')+(f.cards.length?'':' · adicione cards')+(f.noReview?' · ⏸️ fora da revisão':'')+'</div><div class="bar"><div class="fill" style="width:'+p+'%"></div>'+(state==='done'?'':'<div class="mark" style="left:'+pct+'%"></div>')+'</div></div><div class="step-ctl"><button onclick="moveStep('+i+',-1)" '+(i===0?'disabled':'')+' aria-label="Subir etapa">▲</button><button onclick="moveStep('+i+',1)" '+(i===n-1?'disabled':'')+' aria-label="Descer etapa">▼</button><button onclick="removeStep('+i+')" aria-label="Tirar da trilha">✕</button></div></div>';
+    return '<div class="step '+state+'"><div class="step-ico">'+ico+'</div><div class="step-info" onclick="openFolder(\''+f.id+'\')"><div class="step-name">'+(i+1)+'. '+f.icon+' '+esc(f.name)+'</div><div class="step-sub">'+f.cards.length+' cards · '+p+'% dominado'+(state==='done'?'':' (meta '+pct+'%)')+(f.cards.length?'':' · adicione cards')+(f.noReview&&spacedOn()?' · ⏸️ fora da revisão':'')+'</div><div class="bar"><div class="fill" style="width:'+p+'%"></div>'+(state==='done'?'':'<div class="mark" style="left:'+pct+'%"></div>')+'</div></div><div class="step-ctl"><button onclick="moveStep('+i+',-1)" '+(i===0?'disabled':'')+' aria-label="Subir etapa">▲</button><button onclick="moveStep('+i+',1)" '+(i===n-1?'disabled':'')+' aria-label="Descer etapa">▼</button><button onclick="removeStep('+i+')" aria-label="Tirar da trilha">✕</button></div></div>';
   }).join(''):'<div class="empty"><span class="em">🧭</span><div class="et">Trilha sem etapas</div>Crie a primeira etapa ou adicione uma pasta que você já tem.</div>';
   $('s-trail').innerHTML=
     '<div class="hdr"><button class="icon-btn" onclick="back()" aria-label="Voltar">←</button><div class="title">'+t.icon+' '+esc(t.name)+'</div><button class="icon-btn" onclick="shareDlg(\'trail\',curTrail)" aria-label="Compartilhar ou salvar trilha">📤</button><button class="icon-btn" onclick="deleteTrail()" aria-label="Excluir trilha">🗑️</button></div>'+
-    '<div class="body" style="padding-top:4px"><div class="note" style="padding-bottom:6px">'+d+' de '+n+' etapa'+(n!==1?'s':'')+' dominada'+(d!==1?'s':'')+'</div><div class="bar" style="margin:0 0 10px"><div class="fill" style="width:'+(n?d/n*100:0)+'%"></div></div><div class="note">'+spacedNote(n,d,t)+'</div>'+(n?'<div class="chips" style="padding:0 0 10px"><button class="chip '+(t.noReview?'':'on')+'" onclick="toggleTrailReview()">'+(t.noReview?'⏸️ Trilha fora da revisão':'🔁 Trilha na revisão')+'</button></div>':'')+steps+
+    '<div class="body" style="padding-top:4px"><div class="note" style="padding-bottom:6px">'+d+' de '+n+' etapa'+(n!==1?'s':'')+' dominada'+(d!==1?'s':'')+'</div><div class="bar" style="margin:0 0 10px"><div class="fill" style="width:'+(n?d/n*100:0)+'%"></div></div><div class="note">'+spacedNote(n,d,t)+'</div>'+(n&&spacedOn()?'<div class="chips" style="padding:0 0 10px"><button class="chip '+(t.noReview?'':'on')+'" onclick="toggleTrailReview()">'+(t.noReview?'⏸️ Trilha fora da revisão':'🔁 Trilha na revisão')+'</button></div>':'')+steps+
     '<div class="addrow"><button class="btn ghost" onclick="startNewFolder(\''+t.id+'\')">＋ Nova etapa</button><button class="btn ghost" onclick="openAddExisting()">＋ Pasta existente</button></div></div>';
   const q=trailQueue(t),allDone=n>0&&d===n;
   dock(n?'<button class="btn" onclick="openModes(\'trail\')">'+(allDone?'▶ Revisar atrasados':'▶ Estudar etapa atual')+'</button>':'');
 }
 function spacedNote(n,d,t){
   if(!n)return '';
-  if(!spacedOn())return '🔁 Revisão espaçada desativada nas configurações.';
+  if(!spacedOn())return '';
   if(t&&t.noReview)return '⏸️ Esta trilha está fora da revisão espaçada: nenhum card dela fica atrasado.';
   return d<n?'🔁 A revisão espaçada só começa depois que você concluir a trilha inteira. Até lá, refaça as etapas sem esperar.':'🔁 Trilha concluída: seus cards estão na revisão espaçada.';
 }
@@ -1468,7 +1481,7 @@ function importData(d){
       const ids=new Set(S.folders.map(f=>f.id));
       S.trails=(d.trails||[]).map(t=>({id:t.id||uid(),name:String(t.name||'Trilha'),icon:t.icon||'🧭',noReview:t.noReview?true:undefined,steps:(t.steps||[]).filter(s=>ids.has(s.folderId)).map(s=>({folderId:s.folderId,done:!!s.done}))}));
       S.groups=(d.groups||[]).map(g=>({id:g.id||uid(),name:String(g.name||'Grupo'),icon:g.icon||'🗂️',items:(g.items||[]).map(i=>({kind:i.kind,id:i.id}))}));cleanGroups();
-      S.settings=Object.assign({lockMode:'soft',unlockPct:80,spaced:true,limit:{mode:'afterTrail',perDay:20}},d.settings||{});
+      S.settings=Object.assign({lockMode:'soft',unlockPct:80,spaced:false,spacedMig:true,limit:{mode:'afterTrail',perDay:20}},d.settings||{});
       S.daily={date:'',count:0};
       refreshAll();save();nav=[];curFolder=null;curTrail=null;homeTab='folders';go('s-home',{replace:true});toast('✅ Backup restaurado.'+webNote());
     });
@@ -1822,12 +1835,7 @@ function fePrev(){
   if(cnt)cnt.textContent=bl.length+(bl.length===1?' lacuna → 1 card':' lacunas → '+bl.length+' cards');
   if(el)el.innerHTML=fePrevHtml()||'<span style="color:var(--muted)">O texto aparece aqui.</span>';
 }
-function feMedia(){
-  const el=$('fe-media');if(!el)return;
-  el.innerHTML='<div class="media-row"><button class="mbtn" onclick="fePick(\'img\')">🖼️ Imagem</button><button class="mbtn" onclick="fePick(\'aud\')">🎧 Áudio</button></div>'+
-    (fe.imgQ?'<div class="mprev"><img src="'+fe.imgQ+'" alt=""><div style="flex:1"></div><button onclick="feRm(\'imgQ\')" aria-label="Remover imagem">✕</button></div>':'')+
-    (fe.audQ?'<div class="mprev"><audio controls src="'+fe.audQ+'"></audio><button onclick="feRm(\'audQ\')" aria-label="Remover áudio">✕</button></div>':'');
-}
+function feMedia(){}
 function feRm(k){fe[k]=null;feMedia()}
 function fePick(t){
   const inp=document.createElement('input');inp.type='file';inp.accept=t==='img'?'image/*':'audio/*';
@@ -1845,7 +1853,7 @@ function renderFill(){
       '<div class="sdesc" style="margin:0 0 6px">Cole o texto, selecione o trecho (toque longo seleciona a palavra) e toque em Ocultar.</div><textarea class="ta" id="fe-t" style="min-height:140px" placeholder="Ex.: A fotossíntese ocorre nos cloroplastos." oninput="fe.txt=this.value;fePrev();feAltsRender()">'+esc(fe.txt)+'</textarea>'+
       '<div class="addrow" style="margin-top:8px"><button class="btn" onclick="feWrap()">🫥 Ocultar seleção</button><button class="btn ghost" onclick="feClear()">Limpar marcas</button></div>')+
     '<label class="label" style="margin-top:14px">Como vai aparecer (cada lacuna vira um card)</label><div class="ft fill fe-prev" id="fe-prev"></div>'+
-    '<div id="fe-alts"></div><div class="ed-side"><label class="label">🖼️ Mídia (opcional)</label><div id="fe-media"></div></div>'+
+    '<div id="fe-alts"></div>'+
     (fe.edit?'<button class="btn ghost full" style="color:var(--rose);margin-bottom:10px" onclick="feDelete()">🗑️ Excluir este grupo</button>':'')+
     '<div class="actions"><button class="btn ghost" onclick="closeEditor()">Fechar</button><button class="btn wide" onclick="feSave()">💾 Salvar</button></div>';
   fePrev();feAltsRender();feMedia();
@@ -2033,6 +2041,9 @@ const qFace=c=>c.fill?fillQFace(c):face('Pergunta',c.q);
 const aFace=c=>c.fill?fillAnsFace(c):face('Resposta',c.a,null,null,'ans');
 const editCall=c=>c.fill?"openFill('"+c.fill.set+"')":"openEditor('"+c.id+"')";
 const cleanSets=()=>[];
+const isTyped=c=>!!c.fill;
+const typedOpts=c=>fillTerms(c);
+function nextTextIdx(f,from,dir){for(let i=from+dir;i>=0&&i<f.cards.length;i+=dir)if(!f.cards[i].fill)return i;return -1}
 /* Remove mídia e oclusão. Card que só tinha imagem/áudio/oclusão (sem texto) é descartado. */
 let webDropped=0;
 function webStrip(f){
@@ -2053,6 +2064,7 @@ const fixOcc=webStrip;
 /* ═══════════ INÍCIO ═══════════ */
 S=load()||seed();
 if(!S.settings)S.settings={lockMode:'soft',unlockPct:80};
+if(!S.settings.spacedMig){S.settings.spaced=false;S.settings.spacedMig=true}   /* nova regra: revisão espaçada começa desativada */
 if(!S.settings.limit)S.settings.limit={mode:'afterTrail',perDay:20};
 if(!S.daily)S.daily={date:'',count:0};
 if(!Array.isArray(S.groups))S.groups=[];
